@@ -1,7 +1,10 @@
-pandas
-numpy
-statsmodels
-scikit-learn
-matplotlib
-yfinance
-alpaca-py   # optional, only for --live
+pandas>=2.2
+numpy>=1.26
+statsmodels>=0.14.2
+scikit-learn>=1.4
+matplotlib>=3.8
+yfinance>=1.0
+streamlit>=1.50
+plotly>=6.0
+# Only needed for `python main.py --live`:
+# alpaca-py

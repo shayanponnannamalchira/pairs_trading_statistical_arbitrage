@@ -24,13 +24,13 @@ def pair_features(prices: pd.DataFrame, pair: Pair, cfg: Config):
 
 
 def label_events(z: pd.Series, cfg: Config) -> pd.Series:
-    """1 if |z| falls below exit_z within ml_horizon days BEFORE breaching stop_z, else 0.
+    """1 if z reverts (same exit rule as the strategy) within ml_horizon days BEFORE the stop, else 0.
     Days whose horizon runs past the end of z are dropped, so no label peeks beyond the window."""
     zv, out = z.to_numpy(), {}
     for t in range(len(zv) - cfg.ml_horizon):
         if np.isnan(zv[t]) or not (cfg.entry_z <= abs(zv[t]) < cfg.stop_z):
             continue
-        fut = np.abs(zv[t + 1: t + 1 + cfg.ml_horizon])
+        fut = np.sign(zv[t]) * zv[t + 1: t + 1 + cfg.ml_horizon]
         rev, stp = np.where(fut < cfg.exit_z)[0], np.where(fut > cfg.stop_z)[0]
         r = rev[0] if len(rev) else np.inf
         s = stp[0] if len(stp) else np.inf

@@ -22,6 +22,13 @@ def target_shares(signals: pd.DataFrame, pairs: list[Pair], prices: pd.DataFrame
     return targets
 
 
+def orders_to_place(targets: dict, current: dict, universe: list) -> dict:
+    """Signed share change per symbol. Holdings outside the strategy universe are never touched."""
+    symbols = sorted(set(targets) | (set(current) & set(universe)))
+    deltas = {s: targets.get(s, 0) - current.get(s, 0) for s in symbols}
+    return {s: d for s, d in deltas.items() if d != 0}
+
+
 def print_orders(prices, signals, pairs, cfg: Config, execute: bool = False) -> None:
     targets = target_shares(signals, pairs, prices, cfg)
     key, secret = os.environ.get("ALPACA_API_KEY"), os.environ.get("ALPACA_SECRET_KEY")
@@ -37,10 +44,10 @@ def print_orders(prices, signals, pairs, cfg: Config, execute: bool = False) -> 
         print("ALPACA_API_KEY / ALPACA_SECRET_KEY not set: assuming a flat account, dry-run only.")
 
     print(f"\n{'EXECUTING on paper account' if execute and client else 'DRY RUN - no orders sent'}")
-    for sym in sorted(set(targets) | set(current)):
-        delta = targets.get(sym, 0) - current.get(sym, 0)
-        if delta == 0:
-            continue
+    orders = orders_to_place(targets, current, cfg.universe)
+    if not orders:
+        print("  nothing to do: holdings already match the signals")
+    for sym, delta in orders.items():
         side = "BUY" if delta > 0 else "SELL"
         print(f"  {side:4s} {abs(delta):5d} {sym}  (target {targets.get(sym, 0):+d}, current {current.get(sym, 0):+d})")
         if execute and client:

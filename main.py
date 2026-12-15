@@ -5,12 +5,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from backtest import backtest_pair, plot_equity, plot_pair, summarize
-from config import Config
+from backtest import plot_equity, plot_pair, portfolio_returns, sharpe_ci
+from config import BANKS, ENERGY, Config
 from data import load_prices
-from ml_filter import fit_entry_filter
-from pairs import select_pairs
-from strategy import latest_signals
+from pipeline import PipelineResult, run_pipeline
 
 
 def pct(x) -> str:
@@ -28,94 +26,95 @@ def fmt(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def verdict(table: pd.DataFrame, label: str, cfg: Config) -> str:
+def verdict(table: pd.DataFrame, results: list, label: str, cfg: Config) -> str:
     p, rows = table.loc["PORTFOLIO"], table.drop("PORTFOLIO")
     word = "PROFITABLE" if p["total_return"] > 0 else "NOT profitable"
+    lo, hi = sharpe_ci(portfolio_returns(results))
     return (f"{label}: {word} out of sample after {cfg.cost_bps} bps/side costs. Portfolio return "
-            f"{pct(p['total_return'])}, Sharpe {p['sharpe']:.2f}, max drawdown {pct(p['max_drawdown'])}; "
-            f"{int((rows['total_return'] > 0).sum())}/{len(rows)} pairs finished positive.")
+            f"{pct(p['total_return'])}, Sharpe {p['sharpe']:.2f} (95% CI {lo:.2f} to {hi:.2f}), "
+            f"max drawdown {pct(p['max_drawdown'])}; "
+            f"{int((rows['total_return'] > 0).sum())}/{len(rows)} pairs finished positive."
+            + (" That interval includes zero, so this is not evidence of an edge." if lo <= 0 <= hi else ""))
+
+
+def ml_comparison(r: PipelineResult, use_ml: bool) -> str:
+    if not use_ml:
+        return "ML filter skipped."
+    if r.ml_filter is None:
+        return "ML filter: too few training events or a single class; not used."
+    f, b, m = r.ml_filter, r.base_tbl.loc["PORTFOLIO"], r.ml_tbl.loc["PORTFOLIO"]
+    helped = "raised" if m["sharpe"] > b["sharpe"] else "did NOT raise"
+    return (f"ML filter (logistic regression, {f.n_train} overlapping train events, base rate {f.base_rate:.2f}, "
+            f"threshold {f.threshold:.2f}). Return {pct(b['total_return'])} -> {pct(m['total_return'])}, "
+            f"Sharpe {b['sharpe']:.2f} -> {m['sharpe']:.2f}, trades {int(b['trades'])} -> {int(m['trades'])}. "
+            f"The filter {helped} Sharpe on this one window.")
+
+
+def write_report(r: PipelineResult, window: str, pairs_df: pd.DataFrame, ml_note: str, cfg: Config) -> None:
+    out_dir = Path(cfg.output_dir)
+    out_dir.mkdir(exist_ok=True)
+    r.base_tbl.to_csv(out_dir / "results_baseline.csv")
+    if r.ml_tbl is not None:
+        r.ml_tbl.to_csv(out_dir / "results_ml_filter.csv")
+    plot_equity(r.base, r.ml, str(out_dir / "equity_curves.png"))
+    for res in r.base:
+        plot_pair(res, cfg, str(out_dir / f"pair_{res.pair.y}_{res.pair.x}.png"))
+
+    def block(df: pd.DataFrame, index: bool = True) -> str:
+        return f"```\n{df.to_string(index=index)}\n```\n"
+
+    lines = [f"# Results\n\n{window}\n\nCosts: {cfg.cost_bps} bps per side per leg, "
+             f"signals filled {cfg.exec_lag} day(s) after the close. All numbers are net of costs.\n",
+             f"## Verdict\n\n{verdict(r.base_tbl, r.base, 'Baseline', cfg)}\n",
+             f"## Selected pairs (training window)\n\n{block(pairs_df, index=False)}",
+             f"## Baseline, out of sample (all selected pairs)\n\n{block(fmt(r.base_tbl))}"]
+    if r.ml_tbl is not None:
+        lines.append(f"## With ML filter\n\n{verdict(r.ml_tbl, r.ml, 'ML filter', cfg)}\n\n{block(fmt(r.ml_tbl))}")
+    lines += [f"## ML comparison\n\n{ml_note}\n",
+              f"## Latest signals (as of last close; execute next session)\n\n{block(r.signals, index=False)}"]
+    (out_dir / "REPORT.md").write_text("\n".join(lines), encoding="utf-8")
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(description="Select pairs, backtest out of sample, print today's signals.")
+    ap.add_argument("--universe", choices=["banks", "energy"], default="banks")
     ap.add_argument("--refresh", action="store_true", help="re-download prices")
     ap.add_argument("--no-ml", action="store_true", help="skip the ML filter")
     ap.add_argument("--live", action="store_true", help="print Alpaca orders (dry-run)")
     ap.add_argument("--execute", action="store_true", help="with --live: submit to PAPER account")
     args = ap.parse_args()
 
-    cfg = Config()
-    out_dir = Path(cfg.output_dir)
-    out_dir.mkdir(exist_ok=True)
-
+    cfg = Config(universe=list(BANKS if args.universe == "banks" else ENERGY))
     prices = load_prices(cfg, refresh=args.refresh)
-    train, test = prices.loc[:cfg.train_end], prices.loc[cfg.test_start:]
-    assert train.index.max() < test.index.min(), "train and test windows overlap"
-    window = (f"TRAIN {train.index[0].date()} -> {train.index[-1].date()} ({len(train)} days) | "
-              f"TEST {test.index[0].date()} -> {test.index[-1].date()} ({len(test)} days)")
-    print(window)
+    r = run_pipeline(prices, cfg, use_ml=not args.no_ml)
 
-    # ---- pair selection sees TRAIN ONLY ----
-    pairs, info = select_pairs(train, cfg)
-    print(f"Tested {info['n_tests']} pairs; {info['n_coint']} had p<{cfg.pvalue_max} "
-          f"(~{info['expected_false_positives']} expected by chance alone); "
-          f"{info['n_after_filters']} passed beta/half-life filters.")
-    if not pairs:
+    window = (f"TRAIN {r.train.index[0].date()} -> {r.train.index[-1].date()} ({len(r.train)} days) | "
+              f"TEST {r.test.index[0].date()} -> {r.test.index[-1].date()} ({len(r.test)} days)")
+    print(window)
+    print(f"Tested {r.info['n_tests']} pairs; {r.info['n_coint']} had p<{cfg.pvalue_max} "
+          f"(~{r.info['expected_false_positives']} expected by chance alone); "
+          f"{r.info['n_after_filters']} passed beta/half-life filters.")
+    if not r.pairs:
         print("No pairs selected. Nothing to backtest.")
         return
-    pairs_df = pd.DataFrame([asdict(p) for p in pairs]).round(4)
+
+    pairs_df = pd.DataFrame([asdict(p) for p in r.pairs]).round(4)
+    ml_note = ml_comparison(r, use_ml=not args.no_ml)
+    write_report(r, window, pairs_df, ml_note, cfg)
+
     print("\nSelected pairs (train window):\n", pairs_df.to_string(index=False))
-
-    # ---- out-of-sample backtest, all selected pairs reported ----
-    base = [backtest_pair(prices, p, cfg) for p in pairs]
-    base_tbl = summarize(base)
-
-    ml_res, ml_tbl, ml_note, filt = None, None, "ML filter skipped.", None
-    if not args.no_ml:
-        filt = fit_entry_filter(train, pairs, cfg)
-        if filt is None:
-            ml_note = "ML filter: too few training events or a single class; not used."
-        else:
-            ml_res = [backtest_pair(prices, p, cfg, filt.entry_ok(prices, p, cfg)) for p in pairs]
-            ml_tbl = summarize(ml_res)
-            b, m = base_tbl.loc["PORTFOLIO"], ml_tbl.loc["PORTFOLIO"]
-            ml_note = (f"ML filter (logistic regression, {filt.n_train} train events, base rate "
-                       f"{filt.base_rate:.2f}, threshold {filt.threshold:.2f}). Test-window change vs no filter: "
-                       f"return {pct(m['total_return'] - b['total_return'])} pts, "
-                       f"Sharpe {m['sharpe'] - b['sharpe']:+.2f}, trades {int(b['trades'])} -> {int(m['trades'])}. "
-                       f"{'The filter helped on this window.' if m['sharpe'] > b['sharpe'] else 'The filter did NOT help on this window.'}")
-
-    # ---- outputs ----
-    base_tbl.to_csv(out_dir / "results_baseline.csv")
-    if ml_tbl is not None:
-        ml_tbl.to_csv(out_dir / "results_ml_filter.csv")
-    plot_equity(base, ml_res, str(out_dir / "equity_curves.png"))
-    for r in base:
-        plot_pair(r, cfg, str(out_dir / f"pair_{r.pair.y}_{r.pair.x}.png"))
-
-    signals = latest_signals(prices, pairs, cfg)
-    lines = [f"# Results\n\n{window}\n\nCosts: {cfg.cost_bps} bps per side per leg, "
-             f"signals filled {cfg.exec_lag} day(s) after the close. All numbers are net of costs.\n",
-             f"## Verdict\n\n{verdict(base_tbl, 'Baseline', cfg)}\n",
-             f"## Selected pairs (training window)\n\n```\n{pairs_df.to_string(index=False)}\n```\n",
-             f"## Baseline, out of sample (all selected pairs)\n\n```\n{fmt(base_tbl).to_string()}\n```\n"]
-    if ml_tbl is not None:
-        lines += [f"## With ML filter\n\n```\n{fmt(ml_tbl).to_string()}\n```\n"]
-    lines += [f"## ML comparison\n\n{ml_note}\n",
-              f"## Latest signals (as of last close; execute next session)\n\n```\n{signals.to_string(index=False)}\n```\n"]
-    (out_dir / "REPORT.md").write_text("\n".join(lines))
-
-    print("\n" + verdict(base_tbl, "Baseline", cfg))
-    print("\nBaseline results (out of sample, net of costs):\n", fmt(base_tbl).to_string())
-    if ml_tbl is not None:
-        print("\nWith ML filter:\n", fmt(ml_tbl).to_string())
+    print("\n" + verdict(r.base_tbl, r.base, "Baseline", cfg))
+    print("\nBaseline results (out of sample, net of costs):\n", fmt(r.base_tbl).to_string())
+    if r.ml_tbl is not None:
+        print("\n" + verdict(r.ml_tbl, r.ml, "ML filter", cfg))
+        print("\nWith ML filter:\n", fmt(r.ml_tbl).to_string())
     print("\n" + ml_note)
-    print("\nToday's signals:\n", signals.to_string(index=False))
-    print(f"\nSaved report, CSVs and charts to {out_dir}/")
+    print("\nLatest signals:\n", r.signals.to_string(index=False))
+    print(f"\nSaved report, CSVs and charts to {cfg.output_dir}/")
 
     if args.live:
         from live import print_orders
-        print_orders(prices, signals, pairs, cfg, execute=args.execute)
+        print_orders(prices, r.signals, r.pairs, cfg, execute=args.execute)
 
 
 if __name__ == "__main__":

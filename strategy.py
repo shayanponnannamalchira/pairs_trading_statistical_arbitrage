@@ -19,13 +19,14 @@ def rolling_zscore(spread: pd.Series, window: int) -> pd.Series:
 def generate_positions(z: pd.Series, cfg: Config, entry_ok: pd.Series | None = None) -> pd.DataFrame:
     """Target spread position decided at each close: +1 long spread, -1 short, 0 flat.
 
-    Long spread at z < -entry_z, short at z > entry_z, exit at |z| < exit_z,
-    stop at |z| > stop_z or after max_hold_days. After a stop/timeout, no re-entry
-    until the spread has come back inside the exit band.
+    Long spread at z < -entry_z, short at z > entry_z. Exit once z has come back to within
+    exit_z of zero or crossed it (z can gap right over the band in one day). Stop if z moves
+    past stop_z on the entry side, or after max_hold_days. After a stop/timeout, no re-entry
+    until z has reverted in the same sense.
     """
     ok = (np.ones(len(z), dtype=bool) if entry_ok is None
           else entry_ok.reindex(z.index).fillna(False).to_numpy(dtype=bool))
-    pos, days_held, blocked = 0, 0, False
+    pos, days_held, blocked = 0, 0, 0   # blocked = side of the trade that was stopped out
     targets, events = [], []
     for t, zt in enumerate(z.to_numpy()):
         event = ""
@@ -33,15 +34,16 @@ def generate_positions(z: pd.Series, cfg: Config, entry_ok: pd.Series | None = N
             pass
         elif pos != 0:
             days_held += 1
-            if abs(zt) < cfg.exit_z:
+            stretch = -pos * zt              # how far z still is from zero, on the entry side
+            if stretch < cfg.exit_z:
                 pos, event = 0, "exit"
-            elif abs(zt) > cfg.stop_z:
-                pos, blocked, event = 0, True, "stop"
+            elif stretch > cfg.stop_z:
+                pos, blocked, event = 0, pos, "stop"
             elif days_held >= cfg.max_hold_days:
-                pos, blocked, event = 0, True, "timeout"
+                pos, blocked, event = 0, pos, "timeout"
         elif blocked:
-            if abs(zt) < cfg.exit_z:
-                blocked = False
+            if -blocked * zt < cfg.exit_z:
+                blocked = 0
         elif cfg.entry_z <= abs(zt) < cfg.stop_z and ok[t]:
             pos = -int(np.sign(zt))          # z > 0 -> short spread
             days_held = 0

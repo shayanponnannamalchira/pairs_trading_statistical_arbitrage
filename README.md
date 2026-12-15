@@ -1,47 +1,110 @@
-# Pairs-Trading Statistical Arbitrage (US Banks)
+# Pairs-Trading Statistical Arbitrage
 
-Scans a single-sector universe for cointegrated pairs, backtests a z-score mean-reversion
-strategy out of sample with transaction costs, and prints today's BUY/SELL/HOLD signals.
-An optional logistic-regression entry filter and an optional Alpaca paper-trading module are included.
+Finds cointegrated stock pairs within a sector, backtests a z-score mean-reversion strategy on data it has not
+seen, and shows the current BUY / SELL / HOLD signal for each pair. Includes an interactive dashboard, an optional
+machine-learning entry filter, and an optional Alpaca paper-trading module.
 
-## Run
+![Dashboard](docs/dashboard.png)
+
+## Quick start
+
+Requires Python 3.10+.
+
 ```bash
+git clone https://github.com/shayanponnannamalchira/pairs_trading_statistical_arbitrage
+cd pairs_trading_statistical_arbitrage
 pip install -r requirements.txt
-python tests.py          # offline sanity checks
-python main.py           # full pipeline -> outputs/
-python main.py --live    # also print dry-run Alpaca orders
+streamlit run app.py
 ```
-Needs internet access to Yahoo Finance on first run (prices are then cached in `data/prices.csv`).
-Outputs: `outputs/REPORT.md` (tables + verdict), `results_*.csv`, `equity_curves.png`, `pair_*.png`.
-Settings (universe, dates, thresholds, costs) are in `config.py`.
+
+The dashboard opens at http://localhost:8501. The first run downloads prices from Yahoo Finance and caches them
+in `data/`.
+
+To use the command line instead:
+
+```bash
+python main.py                     # US banks; writes a report, CSVs and charts to outputs/
+python main.py --universe energy   # US energy
+python main.py --live              # also print dry-run Alpaca orders (needs alpaca-py to see an account)
+```
+
+## Results
+
+Trained on 2019-2022, tested on 3 Jan 2023 to 14 Dec 2026 (991 trading days). Figures are after costs of 5 bps per
+side, per leg. All selected pairs are included, profitable or not.
+
+| Universe | Strategy | Return | Sharpe (95% CI) | Max drawdown | Trades | Win rate |
+|---|---|---|---|---|---|---|
+| US banks | Baseline | 5.1% | 0.28 (-0.70 to 1.27) | -8.2% | 94 | 65% |
+| US banks | With ML filter | 11.7% | 0.76 (-0.23 to 1.75) | -2.9% | 55 | 75% |
+| US energy | Baseline | 10.3% | 0.68 (-0.31 to 1.66) | -5.6% | 76 | 71% |
+| US energy | With ML filter | 2.2% | 0.21 (-0.78 to 1.19) | -5.5% | 49 | 65% |
+
+**There is no statistically reliable edge here.**
+
+- Every Sharpe interval includes zero.
+- The ML filter helped on banks and hurt on energy, so it does not generalize.
+- For banks, 9 of 210 pairs passed the cointegration test, when about 10 would pass by chance.
+- Four of the five bank pairs contain Northern Trust (NTRS). One day, its 13% jump on 19 July 2023, accounts for
+  3.8 points of the 5.1% return. Without it the return is 1.2%.
+
+Yahoo revises adjusted prices, and the test window runs to today, so a new run will differ slightly.
 
 ## Method
-| Stage | Window | What happens |
-|---|---|---|
-| Train | 2019-01-01 to 2022-12-31 | Engle-Granger test on log prices for every pair; keep p < 0.05, beta > 0, half-life 2-60 days; OLS hedge ratio; rank by p-value + half-life rank; top 5. ML filter (if used) is fit here. |
-| Test | 2023-01-01 to latest | Hedge ratios frozen. Trailing 60-day z-score. Long spread z < -2, short z > 2, exit \|z\| < 0.5, stop \|z\| > 4 or 40 days. Fill one day after the signal. 5 bps per side per leg. Forced exit on the last day. |
 
-Signal meaning (beta = hedge ratio, Y/X pair):
-- **BUY** = long the spread: buy $1 of Y, short $beta of X.
-- **SELL** = short the spread: short $1 of Y, buy $beta of X.
-- **HOLD** = flat (close any open position).
+| Stage | What happens |
+|---|---|
+| Select (training data only) | Engle-Granger test on log prices for every pair. Keep p < 0.05, hedge ratio > 0, half-life of 2-60 days. Rank by p-value and half-life, take the top 5. |
+| Signal | Trailing 60-day z-score of the spread. Buy the spread at z < -2, sell at z > 2. |
+| Exit | When z comes back within 0.5 of zero or crosses it. Stop at 4, or after 40 days. |
+| Execution | Filled one day after the signal. Hedge ratios stay frozen throughout the test. |
+| ML filter | Logistic regression, fitted on training data, that skips entries unlikely to revert within 20 days. |
 
-BUY/SELL reflect the *current target position*, so a pair already in a trade keeps showing BUY/SELL until it exits. The `event` column marks new entries/exits.
+BUY means long $1 of Y and short $beta of X. SELL is the reverse. HOLD means no position.
 
-Metrics use daily net returns over every test day (flat days included). Portfolio = equal capital per pair. Sharpe uses rf = 0, 252 days.
+![Pair explorer](docs/pair-explorer.png)
 
-## Testing status
-`tests.py` checks that the z-score is causal, the entry/exit state machine, cost accounting, trade PnL and the half-life estimator.
-The pipeline was smoke-tested end to end on *synthetic* prices only (plumbing check, not evidence of any edge).
-**Real-data results have not been generated yet** - run `python main.py` and paste the numbers below.
+## Two bugs that changed the results
 
+Running on real data exposed errors that the original unit tests missed. Both now have regression tests.
 
-> Out of sample (2023-01 to ___), the equal-weight portfolio returned __% net of 5 bps/side costs, Sharpe __, max drawdown __%; k of 5 pairs were profitable. The strategy **was / was not** profitable out of sample. Likely reason: ___
-> ML filter vs none: Sharpe __ vs __, trades __ vs __. It **did / did not** help.
+- **Missed exits.** The exit rule was `|z| < 0.5`. On some days z jumped straight over that band (PNC/NTRS went from
+  -2.18 to +1.40 overnight), so trades stayed open after they had already reverted.
+- **Mixed return types.** Log returns were being compounded as if they were simple returns.
 
-| Pair | Return | Sharpe | Max DD | Trades | Win rate | Turnover/yr |
-|---|---|---|---|---|---|---|
-| ... | | | | | | |
-| PORTFOLIO | | | | | | |
+Fixing them lowered the bank baseline from 6.3% (Sharpe 0.35) to 5.1% (Sharpe 0.28).
 
+## Tests
 
+```bash
+pip install -r requirements-dev.txt
+pytest
+ruff check .
+```
+
+The tests run offline and cover the trading rules, cost and PnL accounting, data caching, order generation, the
+dashboard, and look-ahead bias: rewriting future prices must not change the chosen pairs or any earlier position.
+
+## Project layout
+
+| File | Purpose |
+|---|---|
+| `app.py` | Streamlit dashboard |
+| `main.py` | Command-line entry point and report |
+| `pipeline.py` | Select, backtest and compare; shared by the two above |
+| `pairs.py`, `strategy.py`, `ml_filter.py` | Pair selection, trading rules, entry filter |
+| `backtest.py` | Returns, costs, metrics, charts |
+| `data.py` | Download, cache and clean prices |
+| `live.py` | Alpaca paper orders; dry run unless `--execute` is given |
+| `config.py` | Every setting in one place |
+
+## Limitations
+
+- One train/test split is a single draw, not proof of an edge.
+- Survivorship bias: the universe is companies that still trade today. CMA and CTRA had to be removed because Yahoo no
+  longer serves their history.
+- Borrow fees, slippage, market impact and the cost of daily rebalancing are not modelled.
+- The Sharpe interval assumes independent daily returns.
+- The Alpaca module has been tested only as a dry run without an account.
+
+For research and education. Not investment advice.

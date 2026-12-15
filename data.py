@@ -1,4 +1,5 @@
 """Download, cache and clean adjusted close prices."""
+import hashlib
 from pathlib import Path
 
 import pandas as pd
@@ -7,10 +8,29 @@ import yfinance as yf
 from config import Config
 
 
+def _fetch_close(tickers: list, cfg: Config) -> pd.DataFrame:
+    return yf.download(tickers, start=cfg.start, end=cfg.end, auto_adjust=True, progress=False)["Close"]
+
+
 def _download(cfg: Config) -> pd.DataFrame:
-    raw = yf.download(cfg.universe, start=cfg.start, end=cfg.end,
-                      auto_adjust=True, progress=False)
-    return raw["Close"]
+    # Keep a column for every requested ticker, so the cache records which ones had no data.
+    prices = _fetch_close(cfg.universe, cfg).reindex(columns=cfg.universe)
+    # Yahoo intermittently drops tickers from a batch when rate-limiting, so ask again one by one.
+    for ticker in prices.columns[prices.isna().all()]:
+        single = _fetch_close([ticker], cfg)
+        if ticker in single and single[ticker].notna().any():
+            prices[ticker] = single[ticker]
+    # Before the close, today's bar is a live quote rather than a closing price.
+    now = pd.Timestamp.now(tz="America/New_York")
+    if now.hour < 17:
+        prices = prices[prices.index < now.tz_localize(None).normalize()]
+    return prices
+
+
+def cache_path(cfg: Config) -> Path:
+    """One file per universe, so switching universes does not discard the other's prices."""
+    key = hashlib.md5(",".join(sorted(cfg.universe)).encode()).hexdigest()[:8]
+    return Path(cfg.data_dir) / f"prices_{key}.csv"
 
 
 def _cache_is_usable(cached: pd.DataFrame, cfg: Config) -> bool:
@@ -24,7 +44,10 @@ def _cache_is_usable(cached: pd.DataFrame, cfg: Config) -> bool:
 def clean_prices(prices: pd.DataFrame, cfg: Config, max_missing: float = 0.05) -> pd.DataFrame:
     prices = prices.sort_index().loc[cfg.start:cfg.end]
     prices = prices[[c for c in cfg.universe if c in prices.columns]]
-    prices = prices.dropna(axis=1, how="all")
+    empty = prices.columns[prices.isna().all()]
+    if len(empty):
+        print(f"No data from Yahoo (delisted or renamed?): {list(empty)}")
+        prices = prices.drop(columns=empty)
     sparse = prices.columns[prices.isna().mean() > max_missing]
     if len(sparse):
         print(f"Dropping tickers with >{max_missing:.0%} missing data: {list(sparse)}")
@@ -34,7 +57,7 @@ def clean_prices(prices: pd.DataFrame, cfg: Config, max_missing: float = 0.05) -
 
 
 def load_prices(cfg: Config, refresh: bool = False) -> pd.DataFrame:
-    cache = Path(cfg.data_dir) / "prices.csv"
+    cache = cache_path(cfg)
     prices = None
     if cache.exists() and not refresh:
         cached = pd.read_csv(cache, index_col=0, parse_dates=True)
@@ -42,8 +65,8 @@ def load_prices(cfg: Config, refresh: bool = False) -> pd.DataFrame:
             prices = cached
     if prices is None:
         print("Downloading prices from yfinance...")
-        prices = _download(cfg).dropna(axis=1, how="all")
-        if prices.empty or prices.shape[1] < 2:
+        prices = _download(cfg).reindex(columns=cfg.universe)
+        if prices.notna().any().sum() < 2:
             raise RuntimeError(
                 "yfinance returned no usable price data (check your internet connection / "
                 "Yahoo availability, then re-run). Nothing was cached.")

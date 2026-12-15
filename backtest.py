@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -17,6 +18,11 @@ class PairResult:
     pair: Pair
     daily: pd.DataFrame
     trades: list  # net pnl per round trip, as a fraction of the pair's gross capital
+
+
+def spread_returns(prices: pd.DataFrame, pair: Pair) -> pd.Series:
+    """Daily return of long $1 of Y, short $beta of X. Simple returns, because dollar PnL is linear in them."""
+    return prices[pair.y].pct_change() - pair.beta * prices[pair.x].pct_change()
 
 
 def net_returns(pos: pd.Series, spread_ret: pd.Series, beta: float, cost_bps: float):
@@ -35,7 +41,7 @@ def net_returns(pos: pd.Series, spread_ret: pd.Series, beta: float, cost_bps: fl
 def extract_trades(pos: pd.Series, net: pd.Series) -> list:
     """Net pnl per round trip (entry cost + holding pnl + exit cost). No flips by construction."""
     trades, cur, prev = [], None, 0.0
-    for p, n in zip(pos.to_numpy(), net.to_numpy()):
+    for p, n in zip(pos.to_numpy(), net.to_numpy(), strict=True):
         if p != prev:
             if cur is not None:
                 trades.append(cur + n)
@@ -56,10 +62,18 @@ def backtest_pair(prices: pd.DataFrame, pair: Pair, cfg: Config,
     sig = generate_positions(z.loc[test], cfg, entry_ok)   # starts flat on first test day
     pos = sig["target"].shift(cfg.exec_lag).fillna(0.0).astype(float)
     pos.iloc[-1] = 0.0                                     # liquidate at end of test window
-    gross, turnover, net = net_returns(pos, spread.diff().loc[test], pair.beta, cfg.cost_bps)
+    spread_ret = spread_returns(prices, pair).loc[test]
+    gross, turnover, net = net_returns(pos, spread_ret, pair.beta, cfg.cost_bps)
     daily = pd.DataFrame({"z": z.loc[test], "spread": spread.loc[test], "target": sig["target"],
-                          "pos": pos, "gross": gross, "turnover": turnover, "net": net})
+                          "pos": pos, "spread_ret": spread_ret, "gross": gross, "turnover": turnover, "net": net})
     return PairResult(pair, daily, extract_trades(pos, net))
+
+
+def sharpe_ci(net: pd.Series) -> tuple[float, float]:
+    """Approximate 95% interval for the annualized Sharpe ratio (Lo 2002, i.i.d. returns)."""
+    daily = net.mean() / net.std()
+    se = np.sqrt((1 + 0.5 * daily**2) / len(net))
+    return (daily - 1.96 * se) * np.sqrt(252), (daily + 1.96 * se) * np.sqrt(252)
 
 
 def perf_stats(net: pd.Series, turnover: pd.Series, trades: list) -> dict:

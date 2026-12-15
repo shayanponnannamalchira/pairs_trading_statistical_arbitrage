@@ -1,10 +1,15 @@
-"""All tunable settings live here. Logic modules read from Config, never hardcode."""
+"""All tunable settings live here. Logic modules read from Config, never hardcode.
+
+CMA and CTRA were in the original universes, but Yahoo no longer serves their history, so they
+cannot be tested. That is survivorship bias; see the README.
+BNY is Bank of New York Mellon, formerly listed as BK.
+"""
 from dataclasses import dataclass, field
 
 BANKS = ["JPM", "BAC", "WFC", "C", "GS", "MS", "USB", "PNC", "TFC", "SCHW", "COF",
-         "BK", "STT", "FITB", "RF", "KEY", "HBAN", "CFG", "MTB", "NTRS", "ZION", "CMA"]
+         "BNY", "STT", "FITB", "RF", "KEY", "HBAN", "CFG", "MTB", "NTRS", "ZION"]
 ENERGY = ["XOM", "CVX", "COP", "EOG", "SLB", "OXY", "PSX", "MPC", "VLO", "WMB",
-          "KMI", "OKE", "HAL", "DVN", "FANG", "BKR", "CTRA", "APA", "EQT"]
+          "KMI", "OKE", "HAL", "DVN", "FANG", "BKR", "APA", "EQT"]
 
 
 @dataclass
