@@ -97,6 +97,7 @@ dashboard, and look-ahead bias: rewriting future prices must not change the chos
 | `data.py` | Download, cache and clean prices |
 | `live.py` | Alpaca paper orders; dry run unless `--execute` is given |
 | `config.py` | Every setting in one place |
+| [`docs/Project_Report.pdf`](docs/Project_Report.pdf) | Project report: how it works, results and limits |
 
 ## Limitations
 
