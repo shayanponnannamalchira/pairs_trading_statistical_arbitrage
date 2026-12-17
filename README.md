@@ -47,6 +47,9 @@ side, per leg. All selected pairs are included, profitable or not.
 - For banks, 9 of 210 pairs passed the cointegration test, when about 10 would pass by chance.
 - Four of the five bank pairs contain Northern Trust (NTRS). One day, its 13% jump on 19 July 2023, accounts for
   3.8 points of the 5.1% return. Without it the return is 1.2%.
+- The result depends on the order of the stock list, because each pair is tested in one direction only (Y on X).
+  Reversing the list selects different pairs and cuts the baseline return from 5.1% to 1.1% for banks and from 10.3%
+  to 1.1% for energy. With the ML filter it falls from 11.7% to 4.4% and from 2.2% to -3.3%.
 
 Yahoo revises adjusted prices, and the test window runs to today, so a new run will differ slightly.
 
