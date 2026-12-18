@@ -99,3 +99,41 @@ def test_tickers_dropped_from_a_batch_are_retried(monkeypatch):
 def test_live_orders_leave_unrelated_holdings_alone():
     orders = orders_to_place({"JPM": 5, "BAC": -3}, {"JPM": 2, "AAPL": 10, "WFC": 4}, ["JPM", "BAC", "WFC"])
     assert orders == {"BAC": -3, "JPM": 3, "WFC": -4}
+
+
+def test_sharpe_ci_brackets_point_estimate():
+    import numpy as np
+    import pandas as pd
+
+    from backtest import sharpe_ci
+
+    rng = np.random.default_rng(1)
+    net = pd.Series(rng.normal(0.0005, 0.01, 1000))
+    lo, hi = sharpe_ci(net)
+    point = net.mean() / net.std() * np.sqrt(252)
+    assert lo < point < hi
+    assert sharpe_ci(net) == (lo, hi)   # deterministic for a fixed seed
+
+
+def test_pair_selection_ignores_column_order():
+    import numpy as np
+    import pandas as pd
+
+    from config import Config
+    from pairs import select_pairs
+
+    rng = np.random.default_rng(2)
+    n = 750
+    x = np.cumsum(rng.normal(0, 0.01, n))
+    spread = np.zeros(n)
+    for t in range(1, n):
+        spread[t] = 0.9 * spread[t - 1] + rng.normal(0, 0.005)
+    noise = np.cumsum(rng.normal(0, 0.01, n))
+    prices = pd.DataFrame({"AAA": np.exp(4 + x), "BBB": np.exp(4 + 0.8 * x + spread),
+                           "CCC": np.exp(4 + noise)},
+                          index=pd.bdate_range("2019-01-01", periods=n))
+    cfg = Config()
+    fwd, _ = select_pairs(prices, cfg)
+    rev, _ = select_pairs(prices[prices.columns[::-1]], cfg)
+    key = lambda ps: sorted((p.y, p.x, round(p.beta, 8)) for p in ps)  # noqa: E731
+    assert fwd and key(fwd) == key(rev)

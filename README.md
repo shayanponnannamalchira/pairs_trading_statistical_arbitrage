@@ -47,9 +47,9 @@ side, per leg. All selected pairs are included, profitable or not.
 - For banks, 9 of 210 pairs passed the cointegration test, when about 10 would pass by chance.
 - Four of the five bank pairs contain Northern Trust (NTRS). One day, its 13% jump on 19 July 2023, accounts for
   3.8 points of the 5.1% return. Without it the return is 1.2%.
-- The result depends on the order of the stock list, because each pair is tested in one direction only (Y on X).
-  Reversing the list selects different pairs and cuts the baseline return from 5.1% to 1.1% for banks and from 10.3%
-  to 1.1% for energy. With the ML filter it falls from 11.7% to 4.4% and from 2.2% to -3.3%.
+- An earlier version tested each pair in one direction only (Y on X), so the result depended on the order of the
+  stock list: reversing it cut the bank baseline from 5.1% to 1.1%. Selection now tests both directions and keeps
+  a pair only if both pass, so the order no longer matters.
 
 Yahoo revises adjusted prices, and the test window runs to today, so a new run will differ slightly.
 
@@ -57,7 +57,7 @@ Yahoo revises adjusted prices, and the test window runs to today, so a new run w
 
 | Stage | What happens |
 |---|---|
-| Select (training data only) | Engle-Granger test on log prices for every pair. Keep p < 0.05, hedge ratio > 0, half-life of 2-60 days. Rank by p-value and half-life, take the top 5. |
+| Select (training data only) | Engle-Granger test on log prices for every pair, in both directions. Keep the pair only if both directions give p < 0.05, hedge ratio > 0, half-life of 2-60 days. Rank by p-value and half-life, take the top 5. |
 | Signal | Trailing 60-day z-score of the spread. Buy the spread at z < -2, sell at z > 2. |
 | Exit | When z comes back within 0.5 of zero or crosses it. Stop at 4, or after 40 days. |
 | Execution | Filled one day after the signal. Hedge ratios stay frozen throughout the test. |
@@ -108,7 +108,7 @@ dashboard, and look-ahead bias: rewriting future prices must not change the chos
 - Survivorship bias: the universe is companies that still trade today. CMA and CTRA had to be removed because Yahoo no
   longer serves their history.
 - Borrow fees, slippage, market impact and the cost of daily rebalancing are not modelled.
-- The Sharpe interval assumes independent daily returns.
+- The Sharpe interval comes from a circular block bootstrap (10-day blocks), which allows for autocorrelation but still assumes the test period is representative.
 - The Alpaca module has been tested only as a dry run without an account.
 
 For research and education. Not investment advice.

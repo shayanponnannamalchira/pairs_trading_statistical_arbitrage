@@ -69,11 +69,25 @@ def backtest_pair(prices: pd.DataFrame, pair: Pair, cfg: Config,
     return PairResult(pair, daily, extract_trades(pos, net))
 
 
-def sharpe_ci(net: pd.Series) -> tuple[float, float]:
-    """Approximate 95% interval for the annualized Sharpe ratio (Lo 2002, i.i.d. returns)."""
-    daily = net.mean() / net.std()
-    se = np.sqrt((1 + 0.5 * daily**2) / len(net))
-    return (daily - 1.96 * se) * np.sqrt(252), (daily + 1.96 * se) * np.sqrt(252)
+def sharpe_ci(net: pd.Series, reps: int = 2000, block: int = 10, seed: int = 0) -> tuple[float, float]:
+    """95% interval for the annualized Sharpe ratio from a circular block bootstrap.
+
+    Resampling blocks of consecutive days keeps volatility clustering and autocorrelation,
+    which an i.i.d. formula ignores. Same method as the regime-detection project.
+    """
+    x = net.dropna().to_numpy()
+    n = len(x)
+    if n < 2 * block:
+        return np.nan, np.nan
+    rng = np.random.default_rng(seed)
+    n_blocks = -(-n // block)
+    starts = rng.integers(0, n, size=(reps, n_blocks))
+    idx = (starts[:, :, None] + np.arange(block)).reshape(reps, -1)[:, :n] % n
+    sample = x[idx]
+    sd = sample.std(axis=1, ddof=1)
+    sharpe = np.where(sd > 0, sample.mean(axis=1) / np.where(sd > 0, sd, 1.0), np.nan) * np.sqrt(252)
+    lo, hi = np.nanpercentile(sharpe, [2.5, 97.5])
+    return float(lo), float(hi)
 
 
 def perf_stats(net: pd.Series, turnover: pd.Series, trades: list) -> dict:

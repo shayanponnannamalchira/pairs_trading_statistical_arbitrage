@@ -36,17 +36,23 @@ def select_pairs(train_prices: pd.DataFrame, cfg: Config) -> tuple[list[Pair], d
     candidates, n_tests, n_coint = [], 0, 0
     for a, b in combinations(logp.columns, 2):
         n_tests += 1
-        pvalue = coint(logp[a], logp[b], trend="c")[1]
-        if pvalue >= cfg.pvalue_max:
+        # Engle-Granger depends on which series is the dependent one. Test both directions so the
+        # result does not depend on the order of the stock list. Both must pass (conservative), and
+        # the direction with the stronger result sets the hedge ratio.
+        p_ab = coint(logp[a], logp[b], trend="c")[1]
+        p_ba = coint(logp[b], logp[a], trend="c")[1]
+        if max(p_ab, p_ba) >= cfg.pvalue_max:
             continue
         n_coint += 1
-        alpha, beta = sm.OLS(logp[a], sm.add_constant(logp[b])).fit().params
+        y, x = (a, b) if p_ab <= p_ba else (b, a)
+        pvalue = max(p_ab, p_ba)
+        alpha, beta = sm.OLS(logp[y], sm.add_constant(logp[x])).fit().params
         if beta <= 0:   # require a genuine long/short pair
             continue
-        hl = half_life(logp[a] - beta * logp[b] - alpha)
+        hl = half_life(logp[y] - beta * logp[x] - alpha)
         if not cfg.min_half_life <= hl <= cfg.max_half_life:
             continue
-        candidates.append(Pair(a, b, float(beta), float(alpha), float(pvalue), hl))
+        candidates.append(Pair(y, x, float(beta), float(alpha), float(pvalue), hl))
 
     info = {"n_tests": n_tests, "n_coint": n_coint, "n_after_filters": len(candidates),
             "expected_false_positives": round(cfg.pvalue_max * n_tests, 1)}
