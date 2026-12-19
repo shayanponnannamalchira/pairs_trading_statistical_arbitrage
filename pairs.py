@@ -1,4 +1,5 @@
 """Pair selection. Called ONLY with the training window."""
+import warnings
 from dataclasses import asdict, dataclass
 from itertools import combinations
 
@@ -6,6 +7,7 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 from statsmodels.tsa.stattools import coint
+from statsmodels.tsa.vector_ar.vecm import coint_johansen
 
 from config import Config
 
@@ -31,6 +33,20 @@ def half_life(spread: pd.Series) -> float:
     return float(-np.log(2) / np.log(phi))
 
 
+def johansen_passes(pair_logp: pd.DataFrame, level: float = 0.95) -> bool:
+    """Johansen trace test for at least one cointegrating vector between two log-price series.
+
+    Unlike Engle-Granger, Johansen treats both series symmetrically, so it is an order-free check.
+    det_order=0 puts a constant in the cointegrating relation; k_ar_diff=1 uses one lagged difference.
+    """
+    col = {0.90: 0, 0.95: 1, 0.99: 2}[level]
+    with warnings.catch_warnings():
+        # statsmodels casts a tiny imaginary part from its eigen-solver to real; the trace statistic is unaffected
+        warnings.simplefilter("ignore", np.exceptions.ComplexWarning)
+        res = coint_johansen(pair_logp.dropna().to_numpy(), det_order=0, k_ar_diff=1)
+    return bool(res.lr1[0] > res.cvt[0, col])   # H0: rank 0 (no cointegration) rejected
+
+
 def select_pairs(train_prices: pd.DataFrame, cfg: Config) -> tuple[list[Pair], dict]:
     logp = np.log(train_prices)
     candidates, n_tests, n_coint = [], 0, 0
@@ -43,6 +59,8 @@ def select_pairs(train_prices: pd.DataFrame, cfg: Config) -> tuple[list[Pair], d
         p_ba = coint(logp[b], logp[a], trend="c")[1]
         if max(p_ab, p_ba) >= cfg.pvalue_max:
             continue
+        if cfg.require_johansen and not johansen_passes(logp[[a, b]]):
+            continue
         n_coint += 1
         y, x = (a, b) if p_ab <= p_ba else (b, a)
         pvalue = max(p_ab, p_ba)
@@ -54,8 +72,9 @@ def select_pairs(train_prices: pd.DataFrame, cfg: Config) -> tuple[list[Pair], d
             continue
         candidates.append(Pair(y, x, float(beta), float(alpha), float(pvalue), hl))
 
+    # 5% of tests is an upper bound on chance passes: requiring both directions and Johansen is stricter.
     info = {"n_tests": n_tests, "n_coint": n_coint, "n_after_filters": len(candidates),
-            "expected_false_positives": round(cfg.pvalue_max * n_tests, 1)}
+            "expected_false_positives_upper_bound": round(cfg.pvalue_max * n_tests, 1)}
     if not candidates:
         return [], info
     df = pd.DataFrame([asdict(p) for p in candidates])

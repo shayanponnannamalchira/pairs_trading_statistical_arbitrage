@@ -137,3 +137,22 @@ def test_pair_selection_ignores_column_order():
     rev, _ = select_pairs(prices[prices.columns[::-1]], cfg)
     key = lambda ps: sorted((p.y, p.x, round(p.beta, 8)) for p in ps)  # noqa: E731
     assert fwd and key(fwd) == key(rev)
+
+
+def test_johansen_separates_cointegrated_from_independent_walks():
+    import numpy as np
+    import pandas as pd
+
+    from pairs import johansen_passes
+
+    rng = np.random.default_rng(3)
+    n = 750
+    x = np.cumsum(rng.normal(0, 0.01, n))
+    spread = np.zeros(n)
+    for t in range(1, n):
+        spread[t] = 0.9 * spread[t - 1] + rng.normal(0, 0.005)
+    linked = pd.DataFrame({"y": 0.8 * x + spread, "x": x})
+    independent = pd.DataFrame({"y": np.cumsum(rng.normal(0, 0.01, n)), "x": x})
+    assert johansen_passes(linked)
+    assert johansen_passes(linked[["x", "y"]])   # symmetric in the two series
+    assert not johansen_passes(independent)

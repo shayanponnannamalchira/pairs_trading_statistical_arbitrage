@@ -30,6 +30,11 @@ python main.py --live              # also print dry-run Alpaca orders (needs alp
 
 ## Results
 
+> **Results pending a re-run.** Pair selection now tests both directions and adds a Johansen check, and the
+> Sharpe interval now uses a block bootstrap. The table and bullets below come from the earlier version
+> (one-direction Engle-Granger, i.i.d. interval). Run `python main.py` and `python main.py --universe energy` to
+> regenerate them.
+
 Trained on 2019-2022, tested on 3 Jan 2023 to 14 Dec 2026 (991 trading days). Figures are after costs of 5 bps per
 side, per leg. All selected pairs are included, profitable or not.
 
@@ -49,7 +54,7 @@ side, per leg. All selected pairs are included, profitable or not.
   3.8 points of the 5.1% return. Without it the return is 1.2%.
 - An earlier version tested each pair in one direction only (Y on X), so the result depended on the order of the
   stock list: reversing it cut the bank baseline from 5.1% to 1.1%. Selection now tests both directions and keeps
-  a pair only if both pass, so the order no longer matters.
+  a pair only if both pass, so the order no longer matters (a regression test checks this).
 
 Yahoo revises adjusted prices, and the test window runs to today, so a new run will differ slightly.
 
@@ -57,7 +62,7 @@ Yahoo revises adjusted prices, and the test window runs to today, so a new run w
 
 | Stage | What happens |
 |---|---|
-| Select (training data only) | Engle-Granger test on log prices for every pair, in both directions. Keep the pair only if both directions give p < 0.05, hedge ratio > 0, half-life of 2-60 days. Rank by p-value and half-life, take the top 5. |
+| Select (training data only) | Engle-Granger test on log prices for every pair, in both directions, plus a Johansen trace test (95%). Keep the pair only if all three pass, hedge ratio > 0, half-life of 2-60 days. Rank by p-value and half-life, take the top 5. |
 | Signal | Trailing 60-day z-score of the spread. Buy the spread at z < -2, sell at z > 2. |
 | Exit | When z comes back within 0.5 of zero or crosses it. Stop at 4, or after 40 days. |
 | Execution | Filled one day after the signal. Hedge ratios stay frozen throughout the test. |

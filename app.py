@@ -201,8 +201,9 @@ with method:
 
 **What to keep in mind**
 
-- {info['n_tests']} pairs were tested and {info['n_coint']} passed p < {cfg.pvalue_max}.
-  About {info['expected_false_positives']} would pass by chance alone.
+- {info['n_tests']} pairs were tested and {info['n_coint']} passed Engle-Granger in both
+  directions (p < {cfg.pvalue_max}) and the Johansen test.
+  At most about {info['expected_false_positives_upper_bound']} would pass by chance alone.
 - This is one train/test split, so one draw of luck.
 - The universe is made of companies that still exist today (survivorship bias).
 - Borrow fees, slippage and market impact are not modelled.

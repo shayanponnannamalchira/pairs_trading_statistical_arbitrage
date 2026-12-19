@@ -24,6 +24,7 @@ class Config:
     output_dir: str = "outputs"
     # pair selection
     pvalue_max: float = 0.05
+    require_johansen: bool = True   # also require the Johansen trace test at 95%
     min_half_life: float = 2.0
     max_half_life: float = 60.0
     top_n: int = 5

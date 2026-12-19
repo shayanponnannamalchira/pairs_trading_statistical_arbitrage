@@ -91,8 +91,9 @@ def main() -> None:
     window = (f"TRAIN {r.train.index[0].date()} -> {r.train.index[-1].date()} ({len(r.train)} days) | "
               f"TEST {r.test.index[0].date()} -> {r.test.index[-1].date()} ({len(r.test)} days)")
     print(window)
-    print(f"Tested {r.info['n_tests']} pairs; {r.info['n_coint']} had p<{cfg.pvalue_max} "
-          f"(~{r.info['expected_false_positives']} expected by chance alone); "
+    print(f"Tested {r.info['n_tests']} pairs; {r.info['n_coint']} passed Engle-Granger both ways (p<{cfg.pvalue_max})"
+          f"{' and Johansen' if cfg.require_johansen else ''} "
+          f"(at most ~{r.info['expected_false_positives_upper_bound']} expected by chance alone); "
           f"{r.info['n_after_filters']} passed beta/half-life filters.")
     if not r.pairs:
         print("No pairs selected. Nothing to backtest.")
