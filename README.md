@@ -30,31 +30,26 @@ python main.py --live              # also print dry-run Alpaca orders (needs alp
 
 ## Results
 
-> **Results pending a re-run.** Pair selection now tests both directions and adds a Johansen check, and the
-> Sharpe interval now uses a block bootstrap. The table and bullets below come from the earlier version
-> (one-direction Engle-Granger, i.i.d. interval). Run `python main.py` and `python main.py --universe energy` to
-> regenerate them.
-
-Trained on 2019-2022, tested on 3 Jan 2023 to 14 Dec 2026 (991 trading days). Figures are after costs of 5 bps per
-side, per leg. All selected pairs are included, profitable or not.
+Trained on 2019-2022, tested on 3 Jan 2023 to 18 Dec 2026 (995 trading days). Figures are after costs of 5 bps per
+side, per leg. All selected pairs are included, profitable or not. Sharpe intervals use a block bootstrap.
 
 | Universe | Strategy | Return | Sharpe (95% CI) | Max drawdown | Trades | Win rate |
 |---|---|---|---|---|---|---|
-| US banks | Baseline | 5.1% | 0.28 (-0.70 to 1.27) | -8.2% | 94 | 65% |
-| US banks | With ML filter | 11.7% | 0.76 (-0.23 to 1.75) | -2.9% | 55 | 75% |
-| US energy | Baseline | 10.3% | 0.68 (-0.31 to 1.66) | -5.6% | 76 | 71% |
-| US energy | With ML filter | 2.2% | 0.21 (-0.78 to 1.19) | -5.5% | 49 | 65% |
+| US banks | Baseline | 0.4% | 0.05 (-0.81 to 0.93) | -12.8% | 91 | 64% |
+| US banks | With ML filter | 6.7% | 0.38 (-0.40 to 1.08) | -4.8% | 57 | 67% |
+| US energy | Baseline | 5.6% | 0.35 (-0.54 to 1.22) | -5.8% | 76 | 63% |
+| US energy | With ML filter | -4.5% | -0.31 (-1.21 to 0.57) | -10.4% | 51 | 53% |
 
 **There is no statistically reliable edge here.**
 
 - Every Sharpe interval includes zero.
 - The ML filter helped on banks and hurt on energy, so it does not generalize.
-- For banks, 9 of 210 pairs passed the cointegration test, when about 10 would pass by chance.
-- Four of the five bank pairs contain Northern Trust (NTRS). One day, its 13% jump on 19 July 2023, accounts for
-  3.8 points of the 5.1% return. Without it the return is 1.2%.
+- For banks, 8 of 210 pairs passed the stricter selection, when up to about 10 could pass by chance.
+- Four of the five bank pairs contain Northern Trust (NTRS), so the bank portfolio is mostly one bet on one stock.
 - An earlier version tested each pair in one direction only (Y on X), so the result depended on the order of the
-  stock list: reversing it cut the bank baseline from 5.1% to 1.1%. Selection now tests both directions and keeps
-  a pair only if both pass, so the order no longer matters (a regression test checks this).
+  stock list: reversing it cut the bank baseline from 5.1% to 1.1%. Selection now tests both directions and a
+  Johansen test, so the order no longer matters (a regression test checks this). With the stricter selection the
+  bank baseline fell from 5.1% to 0.4%, so the earlier figure was largely a product of the stock-list order.
 
 Yahoo revises adjusted prices, and the test window runs to today, so a new run will differ slightly.
 
@@ -105,7 +100,7 @@ dashboard, and look-ahead bias: rewriting future prices must not change the chos
 | `data.py` | Download, cache and clean prices |
 | `live.py` | Alpaca paper orders; dry run unless `--execute` is given |
 | `config.py` | Every setting in one place |
-| [`docs/Project_Report.pdf`](docs/Project_Report.pdf) | Project report: how it works, results and limits |
+| [`docs/Project_Report.pdf`](docs/Project_Report.pdf) | Project report: how it works, results and limits (written for the earlier one-direction version) |
 
 ## Limitations
 
