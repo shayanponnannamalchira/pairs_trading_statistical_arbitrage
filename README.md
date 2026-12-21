@@ -104,7 +104,8 @@ dashboard, and look-ahead bias: rewriting future prices must not change the chos
 | `data.py` | Download, cache and clean prices |
 | `live.py` | Alpaca paper orders; dry run unless `--execute` is given |
 | `config.py` | Every setting in one place |
-| [`docs/Project_Report.pdf`](docs/Project_Report.pdf) | Project report: how it works, results and limits (written for the earlier one-direction version) |
+| [`docs/Project_Report.pdf`](docs/Project_Report.pdf) | Project report: method, results, what changed and limits (5 pages) |
+| [`docs/build_report.py`](docs/build_report.py) | Rebuilds the report from the code and cached prices (`pip install reportlab`) |
 
 ## Limitations
 
