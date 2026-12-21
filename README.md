@@ -4,7 +4,11 @@ Finds cointegrated stock pairs within a sector, backtests a z-score mean-reversi
 seen, and shows the current BUY / SELL / HOLD signal for each pair. Includes an interactive dashboard, an optional
 machine-learning entry filter, and an optional Alpaca paper-trading module.
 
-![Dashboard](docs/dashboard.png)
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://pairs-stat-arb.streamlit.app/)
+
+**Live dashboard: [pairs-stat-arb.streamlit.app](https://pairs-stat-arb.streamlit.app/)** (the first load after a quiet spell takes about a minute while the app wakes up and downloads prices)
+
+[![Dashboard](docs/dashboard.png)](https://pairs-stat-arb.streamlit.app/)
 
 ## Quick start
 
