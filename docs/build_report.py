@@ -421,7 +421,8 @@ def build() -> None:
         P(f"Pairs picked at random did at least as well <b>{placebo['all']['p_value']:.0%} of the time</b>. The "
           "statistical tests that choose the pairs did not clearly beat chance.", lead),
         P(f"I then improved the strategy and tested it once on data I had never used: the same sectors "
-          f"from {ho['span']['earlier years'][0][:4]} to 2014, and five new ones. The improvement did not hold up.", lead),
+          f"from {ho['span']['earlier years'][0][:4]} to 2014, and five new ones. "
+          "The improvement did not hold up.", lead),
         Spacer(1, 4),
         P(f"{AUTHOR}, {date.today().day} {date.today():%B %Y}<br/>"
           f"<a href='https://{REPO}' color='{PETROL}'>{REPO}</a>", note),
