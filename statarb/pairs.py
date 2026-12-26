@@ -55,6 +55,23 @@ def johansen_passes(pair_logp: pd.DataFrame, level: float = 0.95) -> bool:
     return bool(res.lr1[0] > res.cvt[0, col])   # H0: rank 0 (no cointegration) rejected
 
 
+def select_closest(train_prices: pd.DataFrame, n: int) -> list[Pair]:
+    """The distance method of Gatev, Goetzmann and Rouwenhorst (2006), the usual academic benchmark.
+
+    Rebase every price to 1 at the start of the window and take the n pairs whose lines stay closest together.
+    The hedge is $1 against $1.
+    """
+    rebased, logp = (train_prices / train_prices.iloc[0]).to_numpy(), np.log(train_prices)
+    distance = {(a, b): float(((rebased[:, i] - rebased[:, j]) ** 2).sum())
+                for (i, a), (j, b) in combinations(enumerate(train_prices.columns), 2)}
+    out = []
+    for a, b in sorted(distance, key=distance.get)[:n]:
+        y, x = sorted((a, b))
+        gap = logp[y] - logp[x]
+        out.append(Pair(y, x, 1.0, float(gap.mean()), np.nan, half_life(gap)))
+    return out
+
+
 def select_pairs(train_prices: pd.DataFrame, cfg: Config) -> tuple[list[Pair], dict]:
     logp = np.log(train_prices)
     candidates, n_tests, n_coint = [], 0, 0

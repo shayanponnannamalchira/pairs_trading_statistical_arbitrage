@@ -18,6 +18,20 @@ SEMIS = ["NVDA", "AVGO", "AMD", "QCOM", "TXN", "INTC", "MU", "ADI", "AMAT", "LRC
          "KLAC", "MCHP", "NXPI", "MPWR", "SWKS", "TER", "ON"]
 UNIVERSES = {"banks": BANKS, "energy": ENERGY, "utilities": UTILITIES, "staples": STAPLES, "semis": SEMIS}
 
+# Sectors kept back for the holdout test (statarb/holdout.py). Not used in any earlier run.
+HOLDOUT_UNIVERSES = {
+    "healthcare": ["JNJ", "PFE", "MRK", "ABT", "BMY", "LLY", "AMGN", "GILD", "MDT", "SYK",
+                   "BDX", "BSX", "UNH", "CI", "HUM", "CVS", "TMO", "DHR", "A", "BAX"],
+    "industrials": ["HON", "GE", "MMM", "CAT", "DE", "EMR", "ETN", "ITW", "PH", "ROK",
+                    "DOV", "CMI", "PCAR", "GD", "LMT", "NOC", "RTX", "UNP", "NSC", "CSX"],
+    "insurers": ["AIG", "ALL", "TRV", "PGR", "CB", "MET", "PRU", "AFL", "HIG", "L",
+                 "CINF", "WRB", "AJG", "AON", "UNM", "LNC", "GL", "RGA", "PFG", "AIZ"],
+    "reits": ["SPG", "O", "PLD", "PSA", "EQR", "AVB", "ESS", "MAA", "UDR", "VTR",
+              "WELL", "KIM", "REG", "FRT", "BXP", "HST", "ARE", "CPT", "EXR", "VNO"],
+    "retail": ["HD", "LOW", "TGT", "TJX", "ROST", "DG", "DLTR", "AZO", "ORLY", "AAP",
+               "BBY", "BBWI", "GAP", "M", "KSS", "ANF", "AEO", "URBN", "TSCO", "ULTA"],
+}
+
 
 @dataclass
 class Config:

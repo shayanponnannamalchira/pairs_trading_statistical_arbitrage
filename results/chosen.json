@@ -1,0 +1,19 @@
+{
+ "chosen": {
+  "distance": false,
+  "many": true,
+  "no_stop": true,
+  "inverse_vol": true,
+  "ml": false
+ },
+ "effect_on_sharpe": {
+  "distance": -0.16877654604773912,
+  "many": 0.020741830902877068,
+  "no_stop": 0.030111607494092113,
+  "inverse_vol": 0.023461110752936193,
+  "ml": -0.055038276730109026
+ },
+ "development_sharpe": 0.2756307214953981,
+ "original_sharpe": 0.13283481612791745,
+ "best_of_32_sharpe": 0.3012375865407454
+}
