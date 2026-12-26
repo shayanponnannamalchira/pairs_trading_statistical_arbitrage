@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import main
 from statarb.config import Config
 from statarb.pipeline import run_pipeline
 
@@ -53,3 +54,19 @@ def test_higher_costs_never_help(prices):
 def test_overlapping_windows_are_rejected(prices):
     with pytest.raises(ValueError, match="overlap"):
         run_pipeline(prices, Config(universe=CFG.universe, test_start="2022-01-01"))
+
+
+def test_command_line_writes_a_report(prices, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(main, "load_prices", lambda cfg, refresh=False: prices)
+    monkeypatch.setattr("sys.argv", ["main.py", "--live"])
+    main.main()
+    report = (tmp_path / "outputs" / "REPORT.md").read_text(encoding="utf-8")
+    assert "Baseline" in report and "DRY RUN" in capsys.readouterr().out
+    assert (tmp_path / "outputs" / "equity_curves.png").exists()
+
+
+def test_execute_needs_live(monkeypatch):
+    monkeypatch.setattr("sys.argv", ["main.py", "--execute"])
+    with pytest.raises(SystemExit):
+        main.main()

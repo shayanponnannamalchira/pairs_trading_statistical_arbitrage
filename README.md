@@ -6,8 +6,8 @@ Does the classic cointegration pairs trade still make money in US stocks after c
 strategy, tests it over 12 years and 5 sectors on data it has not seen, and checks whether the statistics pick better
 pairs than chance.
 
-**Answer: no.** Over 1,086 trades the strategy earned a Sharpe ratio of 0.16 after costs. Randomly chosen pairs,
-traded by the same rules, did at least as well 19% of the time.
+**Answer: no.** Over 1,086 trades the strategy earned a Sharpe ratio of 0.13 after costs. Randomly chosen pairs,
+traded by the same rules, did at least as well 17% of the time.
 
 ![Walk-forward results](docs/walk_forward.png)
 
@@ -21,7 +21,7 @@ traded by the same rules, did at least as well 19% of the time.
 - **Placebo test:** 1,000 random-pair portfolios per period, as a benchmark for the selection step.
 - **Two hedge ratios:** a fixed OLS fit, and a Kalman filter that updates daily.
 - **ML entry filter:** logistic regression trained only on past data.
-- **Realistic accounting:** next-day fills, trading costs on both legs, borrow fees, block-bootstrap intervals.
+- **Realistic accounting:** next-day fills, a fixed number of shares per trade, costs on both legs, borrow fees, block-bootstrap intervals.
 - **Look-ahead tests:** the test suite rewrites future prices and checks that no earlier trade changes.
 - **Paper trading:** an optional Alpaca module that is a dry run by default.
 
@@ -29,27 +29,29 @@ traded by the same rules, did at least as well 19% of the time.
 
 ### Walk-forward, 2015 to 2026
 
-After 5 bps per side, per leg, and a 0.5% yearly borrow fee. The settings were fixed before the run and not tuned afterwards.
+After 5 bps per side, per leg, and a 0.5% yearly borrow fee. The trading rules were set before the first
+run and never tuned to it.
 
 | Sector | Return / yr | Sharpe (95% CI) | Max drawdown | Sharpe, Kalman | Sharpe, ML filter | Placebo p |
 |---|---|---|---|---|---|---|
-| **All five** | 0.3% | 0.16 (-0.40 to 0.71) | -5.1% | 0.09 | 0.34 | 0.19 |
-| Banks | 1.6% | 0.45 (-0.15 to 1.04) | -9.6% | 0.34 | 0.66 | 0.05 |
-| Energy | -1.7% | -0.40 (-0.97 to 0.15) | -26.1% | -0.34 | -0.33 | 0.81 |
-| Utilities | 0.0% | 0.02 (-0.56 to 0.63) | -9.0% | -0.14 | 0.11 | 0.68 |
-| Staples | -0.4% | -0.18 (-0.71 to 0.37) | -6.7% | -0.05 | -0.10 | 0.73 |
-| Semis | 1.5% | 0.31 (-0.22 to 0.82) | -8.2% | 0.25 | 0.36 | 0.09 |
+| **All five** | 0.2% | 0.13 (-0.41 to 0.67) | -5.6% | 0.06 | 0.30 | 0.17 |
+| Banks | 1.4% | 0.41 (-0.19 to 0.99) | -9.8% | 0.34 | 0.62 | 0.06 |
+| Energy | -1.6% | -0.40 (-0.98 to 0.14) | -25.8% | -0.38 | -0.34 | 0.76 |
+| Utilities | 0.1% | 0.04 (-0.53 to 0.65) | -8.8% | -0.12 | 0.13 | 0.65 |
+| Staples | -0.4% | -0.20 (-0.74 to 0.35) | -7.2% | -0.07 | -0.13 | 0.76 |
+| Semis | 1.3% | 0.29 (-0.25 to 0.81) | -8.0% | 0.23 | 0.33 | 0.09 |
 
 Return, interval, drawdown and placebo columns are for the fixed hedge. Placebo p is the share of random-pair
 portfolios that did at least as well.
 
-- **Selection adds little.** The chosen pairs scored 0.16 against a random median of -0.03 (p = 0.19).
-- **Banks look best, but not convincingly.** Their p-value of 0.047 becomes 0.23 once corrected for testing five sectors.
-  The bank ML result (Sharpe 0.66) is the only one of 18 whose interval excludes zero, which is about what luck would give.
-- **The Kalman hedge did not help overall.** The ML filter raised the Sharpe ratio in all five sectors, but the combined
-  interval still includes zero (-0.22 to 0.88).
-- **Costs matter.** The Sharpe ratio is 0.37 with no trading cost, 0.16 at 5 bps and -0.05 at 10 bps.
-- **Close to market-neutral.** Beta to SPY is 0.023. Yearly alpha is -0.1% (t = -0.1).
+- **Selection adds little.** The chosen pairs scored 0.13 against a random median of -0.07 (p = 0.17).
+- **Banks look best, but not convincingly.** Their p-value of 0.058 becomes 0.29 once corrected for testing five sectors.
+  The bank ML result (Sharpe 0.62) is the only one of 18 whose interval excludes zero, which is about what luck would give.
+- **The ML filter is promising, not proven.** It raised the Sharpe ratio in all five sectors. Compared on the same days,
+  the combined gain is 0.17, with an interval of -0.11 to 0.47.
+- **The Kalman hedge did not help.** Combined change: -0.07 (-0.37 to 0.22).
+- **Costs matter.** The Sharpe ratio is 0.35 with no trading cost, 0.13 at 5 bps and -0.09 at 10 bps.
+- **Close to market-neutral.** Beta to SPY is 0.018. Yearly alpha is 0.0% (t = -0.1).
 
 ### Single split, trained 2019-2022, tested 2023-2026
 
@@ -57,10 +59,10 @@ This is what `main.py` runs. Prices run to 2026-12-24.
 
 | Universe | Strategy | Return | Sharpe (95% CI) | Max drawdown | Trades | Win rate |
 |---|---|---|---|---|---|---|
-| US banks | Baseline | 0.1% | 0.03 (-0.82 to 0.95) | -13.0% | 91 | 64% |
-| US banks | With ML filter | 6.4% | 0.37 (-0.47 to 1.13) | -4.8% | 57 | 67% |
-| US energy | Baseline | 5.2% | 0.32 (-0.59 to 1.20) | -5.9% | 76 | 63% |
-| US energy | With ML filter | -4.8% | -0.33 (-1.21 to 0.51) | -10.5% | 51 | 53% |
+| US banks | Baseline | 0.1% | 0.03 (-0.81 to 0.95) | -13.0% | 91 | 63% |
+| US banks | With ML filter | 6.2% | 0.35 (-0.48 to 1.10) | -5.3% | 57 | 67% |
+| US energy | Baseline | 4.4% | 0.27 (-0.68 to 1.16) | -7.6% | 76 | 62% |
+| US energy | With ML filter | -5.9% | -0.40 (-1.30 to 0.49) | -12.2% | 51 | 53% |
 
 Four of the five bank pairs contain Northern Trust (NTRS), so that portfolio is mostly one bet on one stock.
 
@@ -89,17 +91,17 @@ a new run will differ slightly.
 | Hedge | Fixed: OLS on the formation window. Kalman: alpha and beta follow random walks, with a memory of about 250 days so the filter does not absorb the gap being traded. Either way the ratio is locked while a trade is open. |
 | Signal | Trailing 60-day z-score of the spread. Buy the spread at z < -2, sell at z > 2. |
 | Exit | When z comes back within 0.5 of zero or crosses it. Stop at 4, or after 40 days. |
-| Execution | Filled one day after the signal. |
+| Execution | Filled one day after the signal. Each trade holds a fixed number of shares until it closes. |
 | ML filter | Logistic regression, fitted on past data, that skips entries unlikely to revert within 20 days. |
 | Placebo | Random same-sector pairs with a positive hedge ratio, same number of pairs, same rules and costs. |
 
 BUY means long $1 of Y and short $beta of X. SELL is the reverse. HOLD means no position.
 
-![One pair in the test period: shaded spans are open positions](docs/example_pair.png)
+![NTRS against the price PNC implies; dark gaps are open trades](docs/example_pair.png)
 
-## Bugs that changed the results
+## Faults found and fixed
 
-Running on real data exposed errors that the first unit tests missed. Each now has a regression test.
+Running on real data, and later audits, exposed errors that the first unit tests missed. Each now has a regression test.
 
 - **Stock-list order.** Pairs were tested in one direction only, so reversing the stock list cut the bank return from
   5.1% to 1.1%. Testing both directions and adding Johansen removed the dependence, and the return fell to 0.4%
@@ -107,6 +109,11 @@ Running on real data exposed errors that the first unit tests missed. Each now h
 - **Missed exits.** The exit rule was `|z| < 0.5`. On some days z jumped straight over that band (PNC/NTRS went from
   -2.18 to +1.40 overnight), so trades stayed open after they had already reverted.
 - **Mixed return types.** Log returns were being compounded as if they were simple returns.
+- **Free rebalancing.** Returns assumed both legs were reset to their starting ratio every day at no cost. Trades now
+  hold a fixed number of shares, which lowered the 12-year Sharpe ratio from 0.16 to 0.13.
+- **Hidden early losses.** Drawdown in the single split ignored a loss that began on day one.
+- **Unsafe paper orders.** A repeat run could send orders twice, an expensive stock could leave one leg unhedged, and
+  prices up to five days old could drive a signal. All three are now blocked.
 
 ## Tests
 

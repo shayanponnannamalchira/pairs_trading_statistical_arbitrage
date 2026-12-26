@@ -35,8 +35,10 @@ def half_life(spread: pd.Series) -> float:
 
 def fit_hedge(log_y: pd.Series, log_x: pd.Series) -> tuple[float, float]:
     """OLS of log(y) on log(x). Returns (alpha, beta)."""
-    alpha, beta = sm.OLS(log_y, sm.add_constant(log_x)).fit().params
-    return float(alpha), float(beta)
+    y, x = log_y.to_numpy(), log_x.to_numpy()
+    dx = x - x.mean()
+    beta = float(dx @ y / (dx @ dx))
+    return float(y.mean() - beta * x.mean()), beta
 
 
 def johansen_passes(pair_logp: pd.DataFrame, level: float = 0.95) -> bool:

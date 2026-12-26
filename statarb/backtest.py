@@ -20,22 +20,30 @@ class PairResult:
     trades: list  # net pnl per round trip, as a fraction of the pair's gross capital
 
 
-def net_returns(pos: pd.Series, spread_ret: pd.Series, beta: float | pd.Series, cost_bps: float,
-                borrow_bps: float = 0.0):
-    """pos[t] = position held after the close of day t, so it earns day t+1's return.
+def net_returns(pos: pd.Series, price_y: pd.Series, price_x: pd.Series, beta: float | pd.Series, cost_bps: float,
+                borrow_bps: float = 0.0) -> pd.DataFrame:
+    """Daily gross return, turnover, borrow fee and net return, per $1 of gross notional at entry.
 
-    spread_ret[t] and beta[t] belong to the position held into day t. Returns are per $ of gross notional
-    (1 of Y + |beta| of X). Trading cost = cost_bps on every unit of notional traded, charged on the day the
-    position changes. borrow_bps is a yearly fee on the short leg: X when long the spread, Y when short it.
+    pos[t] = position held after the close of day t, so it earns day t+1's return. beta[t] belongs to the
+    position held into day t. A trade buys a fixed number of shares: $1 of Y against $beta of X at the fill,
+    then no trading until the exit. Leg values drift with prices, so the exit cost is charged on what the legs
+    are worth at the exit. borrow_bps is a yearly fee on the short leg: X when long the spread, Y when short it.
     """
-    held, size = pos.shift(1).fillna(0.0), 1.0 + abs(beta)
-    gross = held * spread_ret / size
-    turnover = pos.diff().abs()
-    turnover.iloc[0] = abs(pos.iloc[0])
-    short_value = (held > 0) * abs(beta) / size + (held < 0) / size
-    borrow = short_value * borrow_bps / 1e4 / 252
-    net = gross - turnover * cost_bps / 1e4 - borrow
-    return gross, turnover, borrow, net
+    p, y, x = pos.to_numpy(dtype=float), price_y.to_numpy(dtype=float), price_x.to_numpy(dtype=float)
+    b = np.abs(np.broadcast_to(np.asarray(beta, dtype=float), p.shape))
+    held = np.r_[0.0, p[:-1]]
+    # Row of the fill behind the position held into each day (positions never flip without going flat first).
+    opened = np.where((p != 0) & (held == 0), np.arange(len(p)), 0)
+    fill = np.r_[0, np.maximum.accumulate(opened)[:-1]]
+    w_y, w_x = 1.0 / (1.0 + b), b / (1.0 + b)
+    value_y, value_x = w_y * y / y[fill], w_x * x / x[fill]          # leg values at today's close
+    before_y, before_x = w_y * np.r_[y[0], y[:-1]] / y[fill], w_x * np.r_[x[0], x[:-1]] / x[fill]
+    gross = held * ((value_y - before_y) - (value_x - before_x))
+    opening, closing = (p != 0) & (held == 0), (p == 0) & (held != 0)
+    turnover = opening * 1.0 + closing * (value_y + value_x)
+    borrow = ((held > 0) * before_x + (held < 0) * before_y) * borrow_bps / 1e4 / 252
+    return pd.DataFrame({"gross": gross, "turnover": turnover, "borrow": borrow,
+                         "net": gross - turnover * cost_bps / 1e4 - borrow}, index=pos.index)
 
 
 def extract_trades(pos: pd.Series, net: pd.Series) -> list:
@@ -69,13 +77,22 @@ def backtest_pair(prices: pd.DataFrame, pair: Pair, cfg: Config,
     # The hedge ratio is locked in when the signal fires and kept until that trade closes.
     locked = beta.loc[test].where(target != target.shift(1)).ffill()
     held_beta = locked.shift(cfg.exec_lag + 1).fillna(pair.beta)
-    # Simple returns, because dollar PnL is linear in them: long $1 of Y, short $beta of X.
-    spread_ret = (prices[pair.y].pct_change().loc[test] - held_beta * prices[pair.x].pct_change().loc[test])
-    gross, turnover, borrow, net = net_returns(pos, spread_ret, held_beta, cfg.cost_bps, cfg.borrow_bps)
-    daily = pd.DataFrame({"z": z.loc[test], "spread": spread.loc[test], "target": target, "pos": pos,
-                          "spread_ret": spread_ret, "gross": gross, "turnover": turnover, "borrow": borrow,
-                          "net": net})
-    return PairResult(pair, daily, extract_trades(pos, net))
+    ledger = net_returns(pos, prices.loc[test, pair.y], prices.loc[test, pair.x], held_beta, cfg.cost_bps,
+                         cfg.borrow_bps)
+    daily = pd.concat([pd.DataFrame({"z": z.loc[test], "spread": spread.loc[test], "target": target, "pos": pos}),
+                       ledger], axis=1)
+    return PairResult(pair, daily, extract_trades(pos, daily["net"]))
+
+
+def _bootstrap_rows(n: int, reps: int, block: int, seed: int) -> np.ndarray:
+    """reps x n row numbers, made of randomly placed blocks of consecutive days (wrapping at the end)."""
+    starts = np.random.default_rng(seed).integers(0, n, size=(reps, -(-n // block)))
+    return (starts[:, :, None] + np.arange(block)).reshape(reps, -1)[:, :n] % n
+
+
+def _sharpes(sample: np.ndarray) -> np.ndarray:
+    sd = sample.std(axis=1, ddof=1)
+    return np.where(sd > 0, sample.mean(axis=1) / np.where(sd > 0, sd, 1.0), np.nan) * np.sqrt(252)
 
 
 def sharpe_ci(net: pd.Series, reps: int = 2000, block: int = 10, seed: int = 0) -> tuple[float, float]:
@@ -85,18 +102,28 @@ def sharpe_ci(net: pd.Series, reps: int = 2000, block: int = 10, seed: int = 0) 
     which an i.i.d. formula ignores. Same method as the regime-detection project.
     """
     x = net.dropna().to_numpy()
-    n = len(x)
-    if n < 2 * block:
+    if len(x) < 2 * block:
         return np.nan, np.nan
-    rng = np.random.default_rng(seed)
-    n_blocks = -(-n // block)
-    starts = rng.integers(0, n, size=(reps, n_blocks))
-    idx = (starts[:, :, None] + np.arange(block)).reshape(reps, -1)[:, :n] % n
-    sample = x[idx]
-    sd = sample.std(axis=1, ddof=1)
-    sharpe = np.where(sd > 0, sample.mean(axis=1) / np.where(sd > 0, sd, 1.0), np.nan) * np.sqrt(252)
-    lo, hi = np.nanpercentile(sharpe, [2.5, 97.5])
+    lo, hi = np.nanpercentile(_sharpes(x[_bootstrap_rows(len(x), reps, block, seed)]), [2.5, 97.5])
     return float(lo), float(hi)
+
+
+def sharpe_gain(net: pd.Series, base: pd.Series, reps: int = 2000, block: int = 10, seed: int = 0) -> dict:
+    """How much `net` improves on the Sharpe ratio of `base`, with a 95% interval.
+
+    Both are resampled on the same days, because two versions of one strategy move together.
+    """
+    both = pd.concat([net, base], axis=1).dropna().to_numpy()
+    rows = _bootstrap_rows(len(both), reps, block, seed)
+    gain = _sharpes(both[rows, 0]) - _sharpes(both[rows, 1])
+    lo, hi = np.nanpercentile(gain, [2.5, 97.5])
+    point = _sharpes(both.T)
+    return {"gain": float(point[0] - point[1]), "lo": float(lo), "hi": float(hi)}
+
+
+def max_drawdown(equity: pd.Series) -> float:
+    """Worst fall from a peak. The starting capital of 1 counts as a peak, so an early loss is not hidden."""
+    return float((equity / np.maximum(equity.cummax(), 1.0) - 1).min())
 
 
 def perf_stats(net: pd.Series, turnover: pd.Series, trades: list) -> dict:
@@ -105,7 +132,7 @@ def perf_stats(net: pd.Series, turnover: pd.Series, trades: list) -> dict:
     return {
         "total_return": equity.iloc[-1] - 1,
         "sharpe": net.mean() / sd * np.sqrt(252) if sd > 0 else np.nan,
-        "max_drawdown": (equity / equity.cummax() - 1).min(),
+        "max_drawdown": max_drawdown(equity),
         "trades": len(trades),
         "win_rate": float(np.mean(np.array(trades) > 0)) if trades else np.nan,
         "turnover_per_year": turnover.sum() / (len(net) / 252),

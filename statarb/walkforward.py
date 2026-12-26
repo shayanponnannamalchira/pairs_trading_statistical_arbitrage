@@ -20,7 +20,7 @@ import pandas as pd
 import statsmodels.api as sm
 from joblib import Parallel, delayed
 
-from statarb.backtest import PairResult, backtest_pair, sharpe_ci
+from statarb.backtest import PairResult, backtest_pair, max_drawdown, sharpe_ci, sharpe_gain
 from statarb.config import UNIVERSES, Config
 from statarb.data import load_raw
 from statarb.ml_filter import fit_entry_filter
@@ -108,7 +108,7 @@ def stats(ledger: pd.DataFrame) -> dict:
     equity, (lo, hi) = (1 + net).cumprod(), sharpe_ci(net)
     return {"annual_return": equity.iloc[-1] ** (252 / len(net)) - 1, "annual_vol": net.std() * np.sqrt(252),
             "sharpe": float(sharpe(net)), "sharpe_lo": lo, "sharpe_hi": hi,
-            "max_drawdown": (equity / np.maximum(equity.cummax(), 1.0) - 1).min(),
+            "max_drawdown": max_drawdown(equity),
             "turnover_per_year": ledger["turnover"].mean() * 252}
 
 
@@ -148,6 +148,8 @@ def run_study(raw: dict[str, pd.DataFrame], cfg: Config, market: pd.Series | Non
     if draws:
         summary["placebo"] = {s: placebo_test(float(sharpe(ledgers[s, "static"]["net"])), random_sharpes[s])
                               for s in placebo}
+    summary["gain"] = {s: {v: sharpe_gain(ledgers[s, v]["net"], ledgers[s, "static"]["net"])
+                           for v in VARIANTS[1:]} for s in placebo}
     if market is not None:
         summary["market"] = {v: market_exposure(ledgers["all", v]["net"], market) for v in VARIANTS}
     summary["costs"] = [{"cost_bps": c, "variant": v, "sharpe": float(sharpe(

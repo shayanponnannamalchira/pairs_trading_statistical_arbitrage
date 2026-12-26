@@ -1,11 +1,16 @@
 """Unit tests for the strategy logic. Offline: no network needed."""
+import os
+import sys
+from types import SimpleNamespace
+
 import numpy as np
 import pandas as pd
+import pytest
 
 from statarb import data
-from statarb.backtest import backtest_pair, extract_trades, net_returns
+from statarb.backtest import extract_trades, max_drawdown, net_returns, sharpe_gain
 from statarb.config import Config
-from statarb.live import orders_to_place
+from statarb.live import orders_to_place, print_orders, target_shares
 from statarb.ml_filter import label_events
 from statarb.pairs import Pair, half_life
 from statarb.strategy import generate_positions, rolling_zscore
@@ -24,8 +29,9 @@ def test_state_machine():
 
 def test_costs_round_trip():
     pos = pd.Series([0, 1, 1, 0, 0.0])
-    _, turnover, _, net = net_returns(pos, pd.Series(0.0, index=pos.index), beta=1.0, cost_bps=5)
-    assert np.isclose(net.sum(), -2 * 5 / 1e4) and turnover.sum() == 2
+    flat = pd.Series(100.0, index=pos.index)
+    d = net_returns(pos, flat, flat, beta=1.0, cost_bps=5)
+    assert np.isclose(d["net"].sum(), -2 * 5 / 1e4) and np.isclose(d["turnover"].sum(), 2)
 
 
 def test_trade_pnl():
@@ -69,9 +75,8 @@ def test_backtest_uses_simple_returns():
     """Long Y +10%, X flat, beta 1, no costs: earn 5% on gross capital, not log(1.1)/2."""
     idx = pd.bdate_range("2023-01-02", periods=4)
     prices = pd.DataFrame({"Y": [100, 100, 100, 110.0], "X": [50.0] * 4}, index=idx)
-    cfg = Config(test_start="2023-01-02", z_window=2, cost_bps=0)
-    res = backtest_pair(prices, Pair("Y", "X", 1.0, 0.0, 0.01, 10.0), cfg)
-    assert np.isclose(res.daily["spread_ret"].iloc[-1], 0.10)
+    pos = pd.Series([0.0, 0, 1, 0], index=idx)
+    assert np.isclose(net_returns(pos, prices["Y"], prices["X"], 1.0, 0)["gross"].iloc[-1], 0.05)
 
 
 def test_cache_is_reused_when_a_ticker_has_no_data(tmp_path, monkeypatch):
@@ -99,6 +104,83 @@ def test_tickers_dropped_from_a_batch_are_retried(monkeypatch):
 def test_live_orders_leave_unrelated_holdings_alone():
     orders = orders_to_place({"JPM": 5, "BAC": -3}, {"JPM": 2, "AAPL": 10, "WFC": 4}, ["JPM", "BAC", "WFC"])
     assert orders == {"BAC": -3, "JPM": 3, "WFC": -4}
+
+
+def test_trade_is_a_fixed_number_of_shares():
+    """Total PnL is shares x price change. Compounding daily $1-vs-$beta returns assumes free rebalancing."""
+    y, x = pd.Series([50, 100, 120, 90, 150.0]), pd.Series([20, 40, 50, 60, 44.0])
+    pos = pd.Series([0, 1, 1, 1, 0.0])
+    d = net_returns(pos, y, x, beta=0.5, cost_bps=10)
+    legs = (y / 100 / 1.5, 0.5 * x / 40 / 1.5)
+    assert np.isclose(d["gross"].sum(), (legs[0].iloc[-1] - legs[0].iloc[1]) - (legs[1].iloc[-1] - legs[1].iloc[1]))
+    assert np.isclose(d["turnover"].iloc[-1], legs[0].iloc[-1] + legs[1].iloc[-1])   # exit cost on exit value
+
+
+def test_drawdown_counts_a_loss_from_the_start():
+    assert np.isclose(max_drawdown(pd.Series([0.9, 0.95, 0.93])), -0.10)
+
+
+def test_sharpe_gain_is_paired():
+    base = pd.Series(np.random.default_rng(0).normal(0, 0.01, 1500))
+    same, better = sharpe_gain(base, base), sharpe_gain(base + 0.0005, base)
+    assert same == {"gain": 0.0, "lo": 0.0, "hi": 0.0} and better["lo"] > 0
+
+
+def test_stale_cache_is_refreshed(tmp_path, monkeypatch):
+    """Signals must not be computed from last week's close just because a cache file exists."""
+    now = pd.Timestamp.today().normalize()
+    old = pd.DataFrame({"A": 1.0, "B": 2.0}, index=pd.bdate_range("2019-01-01", now - pd.Timedelta(days=4)))
+    monkeypatch.setattr(data, "_download", lambda cfg: calls.append(1) or old)
+    calls, cfg = [], Config(universe=["A", "B"], data_dir=str(tmp_path))
+    data.load_raw(cfg)
+    data.load_raw(cfg)
+    assert len(calls) == 1          # just downloaded: do not ask again
+    path = data.cache_path(cfg)
+    os.utime(path, (path.stat().st_atime, path.stat().st_mtime - 13 * 3600))
+    data.load_raw(cfg)
+    assert len(calls) == 2
+
+
+def test_live_never_opens_one_leg_alone():
+    prices = pd.DataFrame({"Y": [10.0], "X": [5000.0]})
+    signals = pd.DataFrame({"pair": ["Y/X"], "signal": ["BUY"]})
+    pairs = [Pair("Y", "X", 1.0, 0.0, 0.01, 10.0)]
+    assert target_shares(signals, pairs, prices, Config(live_capital_usd=2000)) == {"Y": 0, "X": 0}
+    assert target_shares(signals, pairs, prices, Config(live_capital_usd=20000)) == {"Y": 1000, "X": -2}
+
+
+def test_live_closes_before_reversing():
+    assert orders_to_place({"JPM": -5}, {"JPM": 3}, ["JPM"]) == {"JPM": -3}
+
+
+@pytest.mark.parametrize("open_orders, sent", [([], {"Y": 100.0, "X": 100.0}), (["Y"], {})])
+def test_live_does_not_resend_while_orders_are_open(monkeypatch, open_orders, sent):
+    submitted = {}
+
+    class Client:
+        def __init__(self, *args, paper):
+            assert paper            # never a real-money account
+
+        def get_all_positions(self):
+            return []
+
+        def get_orders(self):
+            return [SimpleNamespace(symbol=s) for s in open_orders]
+
+        def submit_order(self, order):
+            submitted[order.symbol] = order.qty
+
+    for name, attrs in {"alpaca": {}, "alpaca.trading": {}, "alpaca.trading.client": {"TradingClient": Client},
+                        "alpaca.trading.enums": {"OrderSide": SimpleNamespace(BUY="buy", SELL="sell"),
+                                                 "TimeInForce": SimpleNamespace(DAY="day")},
+                        "alpaca.trading.requests": {"MarketOrderRequest": SimpleNamespace}}.items():
+        monkeypatch.setitem(sys.modules, name, SimpleNamespace(**attrs))
+    monkeypatch.setenv("ALPACA_API_KEY", "test")
+    monkeypatch.setenv("ALPACA_SECRET_KEY", "test")
+    signals = pd.DataFrame({"pair": ["Y/X"], "signal": ["BUY"]})
+    print_orders(pd.DataFrame({"Y": [10.0], "X": [10.0]}), signals, [Pair("Y", "X", 1.0, 0.0, 0.01, 10.0)],
+                 Config(universe=["Y", "X"], live_capital_usd=2000), execute=True)
+    assert submitted == sent
 
 
 def test_sharpe_ci_brackets_point_estimate():

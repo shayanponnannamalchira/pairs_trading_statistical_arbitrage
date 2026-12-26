@@ -3,4 +3,7 @@ pytest
 pytest-cov
 pytest-xdist
 ruff
-reportlab   # docs/build_report.py
+# docs/build_report.py
+reportlab
+font-source-sans-pro
+font-source-serif-pro

@@ -69,7 +69,8 @@ def test_placebo_p_value():
 
 def test_borrow_fee_is_charged_on_the_short_leg_only():
     pos = pd.Series([1.0, 1, 0, -1, -1, 0])
-    borrow = net_returns(pos, pd.Series(0.0, index=pos.index), 3.0, 0, borrow_bps=252)[2] * 1e4
+    flat = pd.Series(10.0, index=pos.index)
+    borrow = net_returns(pos, flat, flat, 3.0, 0, borrow_bps=252)["borrow"] * 1e4
     np.testing.assert_allclose(borrow, [0, 0.75, 0.75, 0, 0.25, 0.25])   # short X is 3/4 of gross, short Y 1/4
 
 

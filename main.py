@@ -28,9 +28,8 @@ def fmt(df: pd.DataFrame) -> pd.DataFrame:
 
 def verdict(table: pd.DataFrame, results: list, label: str, cfg: Config) -> str:
     p, rows = table.loc["PORTFOLIO"], table.drop("PORTFOLIO")
-    word = "PROFITABLE" if p["total_return"] > 0 else "NOT profitable"
     lo, hi = sharpe_ci(portfolio_returns(results))
-    return (f"{label}: {word} out of sample after {cfg.cost_bps} bps/side costs. Portfolio return "
+    return (f"{label}: out of sample, after {cfg.cost_bps:g} bps/side and borrow fees, the portfolio returned "
             f"{pct(p['total_return'])}, Sharpe {p['sharpe']:.2f} (95% CI {lo:.2f} to {hi:.2f}), "
             f"max drawdown {pct(p['max_drawdown'])}; "
             f"{int((rows['total_return'] > 0).sum())}/{len(rows)} pairs finished positive."
@@ -84,6 +83,8 @@ def main() -> None:
     ap.add_argument("--live", action="store_true", help="print Alpaca orders (dry-run)")
     ap.add_argument("--execute", action="store_true", help="with --live: submit to PAPER account")
     args = ap.parse_args()
+    if args.execute and not args.live:
+        ap.error("--execute only works together with --live")
 
     cfg = Config(universe=list(UNIVERSES[args.universe]))
     prices = load_prices(cfg, refresh=args.refresh)

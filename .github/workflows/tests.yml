@@ -16,4 +16,4 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
-      - run: pytest -q -n auto --cov=statarb --cov-report=term-missing --cov-fail-under=80
+      - run: pytest -q -n auto --cov=statarb --cov-report=term-missing --cov-fail-under=90

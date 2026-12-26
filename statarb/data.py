@@ -1,5 +1,6 @@
 """Download, cache and clean adjusted close prices."""
 import hashlib
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -33,9 +34,13 @@ def cache_path(cfg: Config) -> Path:
     return Path(cfg.data_dir) / f"prices_{key}.csv"
 
 
-def _cache_is_usable(cached: pd.DataFrame, cfg: Config) -> bool:
-    target_end = pd.Timestamp(cfg.end) if cfg.end else pd.Timestamp.today().normalize()
-    fresh = cached.index.max() >= target_end - pd.Timedelta(days=5)
+def _cache_is_usable(cached: pd.DataFrame, cfg: Config, age_hours: float) -> bool:
+    if cfg.end:
+        fresh = cached.index.max() >= pd.Timestamp(cfg.end) - pd.Timedelta(days=5)
+    else:   # signals must come from the last close; the age rule stops repeat downloads on market holidays
+        now = pd.Timestamp.now(tz="America/New_York").tz_localize(None)
+        last_close = pd.offsets.BDay().rollback((now - pd.Timedelta(hours=17)).normalize())
+        fresh = cached.index.max() >= last_close or age_hours < 12
     covers_start = cached.index.min() <= pd.Timestamp(cfg.start) + pd.Timedelta(days=7)
     covers_universe = set(cfg.universe) <= set(cached.columns)
     return fresh and covers_start and covers_universe
@@ -62,7 +67,7 @@ def load_raw(cfg: Config, refresh: bool = False) -> pd.DataFrame:
     prices = None
     if cache.exists() and not refresh:
         cached = pd.read_csv(cache, index_col=0, parse_dates=True)
-        if _cache_is_usable(cached, cfg):
+        if _cache_is_usable(cached, cfg, (time.time() - cache.stat().st_mtime) / 3600):
             prices = cached
     if prices is None:
         print("Downloading prices from yfinance...")
