@@ -1,10 +1,12 @@
 """Development and holdout protocol, on synthetic prices."""
+import json
 from itertools import product
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from statarb import holdout
 from statarb.config import HOLDOUT_UNIVERSES, UNIVERSES, Config
 from statarb.holdout import CHANGES, ORIGINAL, Version, choose, pair_weights, run_set
 from statarb.pairs import Pair, select_closest
@@ -70,3 +72,15 @@ def test_holdout_sectors_share_no_stock_with_development():
     used = {t for u in UNIVERSES.values() for t in u}
     held = [t for u in HOLDOUT_UNIVERSES.values() for t in u]
     assert not used & set(held) and len(held) == len(set(held))
+
+
+def test_both_steps_run_and_the_holdout_never_overlaps_development(raw, tmp_path, monkeypatch, capsys):
+    early = raw.copy()
+    early.index = pd.bdate_range(end=raw.index[300], periods=len(raw))     # runs up to the first development day
+    monkeypatch.setattr(holdout, "load", lambda universes, cfg: {
+        s: early if cfg.start == "2000-01-01" else raw for s in list(universes)[:1]})
+    holdout.develop(CFG, 1, tmp_path)
+    holdout.test(CFG, 1, tmp_path, draws=3)
+    got = json.loads((tmp_path / "holdout.json").read_text())
+    assert len(pd.read_csv(tmp_path / "versions.csv")) == 32 and isinstance(got["passed"], bool)
+    assert got["span"]["earlier years"][1] < str(raw.index[300].date()) == got["span"]["new sectors"][0]

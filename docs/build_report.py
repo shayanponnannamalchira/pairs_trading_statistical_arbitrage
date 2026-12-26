@@ -3,8 +3,8 @@
     pip install -r requirements-dev.txt
     python docs/build_report.py
 
-Result figures come from results/ (written by `python -m statarb.walkforward`) and from the same pipeline that
-main.py runs, so they cannot drift from the code. Only the history of old faults in section 6 is typed by hand.
+Result figures come from results/ (written by statarb.walkforward and statarb.holdout) and from the same pipeline that
+main.py runs, so they cannot drift from the code. Only the history of old faults is typed by hand.
 
 Design: two inks, one per side of a pair. Petrol is the first stock, the strategy and gains. Ochre is the
 second stock, the alternative and losses. Grey is chance. Headings hang in the left margin, text sits right.
@@ -58,6 +58,8 @@ AUTHOR = "Shayan Ponnanna Malchira"
 INK, PETROL, OCHRE, CHANCE, RULE, MIST = "#1C2430", "#005F73", "#C27700", "#8A949B", "#D5DBDE", "#DCE8EA"
 VARIANT = {"static": ("Fixed hedge", PETROL), "ml": ("With ML filter", OCHRE), "kalman": ("Kalman hedge", CHANCE)}
 SECTORS = [*UNIVERSES, "all"]
+CHANGE_NAMES = {"distance": "Distance method", "many": "Up to 20 pairs", "no_stop": "No stop-loss",
+                "inverse_vol": "Calmer pairs get more", "ml": "ML filter"}
 PICTURE_FROM = "2024-10-01"          # the cover chart shows recent trades only, so single gaps are visible
 
 LEFT, TEXT_X, RIGHT = 1.8 * cm, 5.6 * cm, 1.8 * cm          # margin column | text column
@@ -104,6 +106,10 @@ def load_study() -> dict:
     s["daily"] = pd.read_csv(folder / "daily_returns.csv", index_col="date", parse_dates=True)
     s["random"] = pd.read_csv(folder / "placebo_sharpes.csv")
     s["cost"] = pd.DataFrame(s["costs"]).pivot(index="cost_bps", columns="variant", values="sharpe")
+    s["versions"] = pd.read_csv(folder / "versions.csv")
+    s["chosen"] = json.loads((folder / "chosen.json").read_text(encoding="utf-8"))
+    s["holdout"] = json.loads((folder / "holdout.json").read_text(encoding="utf-8"))
+    s["exam"] = pd.DataFrame(s["holdout"]["rows"]).set_index(["set", "sector", "version"])
     return s
 
 
@@ -144,7 +150,7 @@ def chart_pair(split: dict, path: Path) -> tuple[Path, object]:
     recent = d.index >= PICTURE_FROM
     d, px, spread, centre = d[recent], px[recent], spread[recent], centre[recent]
     implied = px[p.y] / np.exp(spread - centre)
-    fig, ax = plt.subplots(figsize=(7.4, 4.5))
+    fig, ax = plt.subplots(figsize=(7.4, 4.3))
     held = (d["pos"] != 0) | (d["pos"].shift(1) != 0)
     ax.fill_between(d.index, px[p.y], implied, color=CHANCE, alpha=0.25, lw=0)
     ax.fill_between(d.index, px[p.y], implied, where=held, color=PETROL, alpha=0.32, lw=0)
@@ -265,6 +271,42 @@ def chart_choices(study: dict, path: Path) -> Path:
     return save(fig, path)
 
 
+def chart_exam(study: dict, path: Path) -> Path:
+    fig, (effect, ax) = plt.subplots(1, 2, figsize=(7.4, 2.9), width_ratios=[1, 1.45])
+    e = pd.Series(study["chosen"]["effect_on_sharpe"]).rename(CHANGE_NAMES).sort_values()
+    effect.barh(e.index, e, color=[PETROL if v > 0 else OCHRE for v in e], height=0.55)
+    for i, v in enumerate(e):
+        effect.text(max(v, 0) + 0.006, i, num(v), va="center", color=PETROL if v > 0 else OCHRE, weight=600)
+    effect.axvline(0, color=INK, lw=0.6)
+    effect.set_xlim(e.min() * 1.05, 0.085)
+    effect.grid(False)
+    effect.set_xticks([])
+    effect.spines[["left", "bottom"]].set_visible(False)
+    effect.set_title("Average effect on the Sharpe ratio, seen data", x=-0.72)
+    v, picked = study["versions"], study["chosen"]["chosen"]
+    seen = {"original": v.iloc[0], "chosen": v[(v[list(picked)] == list(picked.values())).all(axis=1)].iloc[0]}
+    groups = [("Seen data", seen), *[(name, {k: study["exam"].loc[(key, "all", k)] for k in seen}) for name, key in (
+        ("Unseen: 2003 to 2014", "earlier years"), ("Unseen: new sectors", "new sectors"),
+        ("All unseen data", "both"))]]
+    for i, (_, pair) in enumerate(reversed(groups)):
+        for k, dy, color in (("original", 0.15, CHANCE), ("chosen", -0.15, PETROL)):
+            r = pair[k]
+            ax.plot([r["sharpe_lo"], r["sharpe_hi"]], [i + dy] * 2, color=color, lw=1.6, solid_capstyle="butt")
+            ax.plot(r["sharpe"], i + dy, "o", color=color, ms=5)
+    ax.axvline(0, color=INK, lw=0.6)
+    ax.axhline(2.5, color=RULE, lw=0.8)
+    ax.set_yticks(range(len(groups)), [g[0] for g in reversed(groups)])
+    ax.set_ylim(-0.5, len(groups) - 0.1)
+    ax.grid(axis="y", visible=False)
+    ax.grid(axis="x")
+    ax.spines["left"].set_visible(False)
+    ax.set_title("Sharpe ratio after costs", x=0)
+    ax.text(1.0, 1.045, "improved", color=PETROL, weight=600, ha="right", transform=ax.transAxes)
+    ax.text(0.74, 1.045, "original", color=CHANCE, weight=600, ha="right", transform=ax.transAxes)
+    fig.subplots_adjust(left=0.185, right=0.985, top=0.89, bottom=0.09, wspace=0.62)
+    return save(fig, path)
+
+
 # ------------------------------------------------------------------ page furniture
 class Hang(Flowable):
     """A section heading in the left margin, level with the first line of the text beside it."""
@@ -317,6 +359,7 @@ def build() -> None:
     pair_png, example = chart_pair(banks, DOCS / "example_pair.png")
     wf_png = chart_walk_forward(study, DOCS / "walk_forward.png")
     intervals, choices = chart_intervals(study, tmp / "i.png"), chart_choices(study, tmp / "c.png")
+    exam_png, exam, ho = chart_exam(study, tmp / "e.png"), study["exam"], study["holdout"]
     years_png, years = chart_years(study, tmp / "y.png")
 
     body = ParagraphStyle("body", fontName="Serif-Regular", fontSize=10, leading=14.4, textColor=HexColor(INK),
@@ -366,7 +409,7 @@ def build() -> None:
     y, x = example.pair.y, example.pair.x
 
     story = [
-        FullWidth(P("Twelve years of pairs trading,<br/>and no reliable edge after costs", title)),
+        FullWidth(P("Twenty-four years of pairs trading,<br/>and no reliable edge after costs", title)),
         Spacer(1, 12), FullWidth(pair_png),
         P(f"The bet in one picture. {y} (petrol) against the price its partner {x} implies (ochre). When the gap "
           "is unusually wide the strategy bets it will close; dark gaps are open trades. This was the best of the "
@@ -377,6 +420,8 @@ def build() -> None:
           f"Sharpe ratio of <b>{num(a.sharpe)}</b>.", lead),
         P(f"Pairs picked at random did at least as well <b>{placebo['all']['p_value']:.0%} of the time</b>. The "
           "statistical tests that choose the pairs did not clearly beat chance.", lead),
+        P(f"I then improved the strategy and tested it once on data I had never used: the same sectors "
+          f"from {ho['span']['earlier years'][0][:4]} to 2014, and five new ones. The improvement did not hold up.", lead),
         Spacer(1, 4),
         P(f"{AUTHOR}, {date.today().day} {date.today():%B %Y}<br/>"
           f"<a href='https://{REPO}' color='{PETROL}'>{REPO}</a>", note),
@@ -456,6 +501,31 @@ def build() -> None:
         "would do so by luck.",
     ])
 
+    # --- holdout
+    new, luck = exam.loc[("both", "all", "chosen")], ho["placebo"]["both"]["all"]
+    pick, gained = study["chosen"], ho["gain"]
+    assert [k for k, on in pick["chosen"].items() if on] == ["many", "no_stop", "inverse_vol"] and not ho["passed"]
+    assert new.sharpe < 0 and gained["lo"] < 0 < gained["hi"]
+    story += section("The final exam") + [
+        P("Trying many ideas on the same data always turns up something that looks good. So I split the work in two. "
+          "First I tried five changes in all 32 combinations on the data above. A change was kept only if it helped "
+          "on average across the 16 matched comparisons. Three were kept, and the Sharpe ratio rose from "
+          f"{num(pick['original_sharpe'])} to {num(pick['development_sharpe'])}."),
+        P("Then I committed that choice and a pass mark to the public repository, and only afterwards ran it, once, "
+          "on data no earlier run had touched: the same five sectors before 2015, and healthcare, industrials, "
+          "insurers, property trusts and retail since."),
+        FullWidth(exam_png),
+        P("Left: distance method means choosing pairs whose prices moved closest together. The ML filter "
+          "helped the original version but hurt most others, so the rule dropped it. Right: each version with "
+          "its 95% interval.", note),
+        P(f"<b>It failed.</b> On all unseen data the improved version had a Sharpe ratio of {num(new.sharpe)} "
+          f"({num(new.sharpe_lo)} to {num(new.sharpe_hi)}). To pass, the whole interval had to be above zero and "
+          f"fewer than 5% of random sets could do as well. In fact {luck['p_value']:.0%} did."),
+        P(f"It still scored {num(gained['gain'])} higher than the original, but that gain is within the range of luck "
+          f"({num(gained['lo'])} to {num(gained['hi'])}). I stopped there. Adjusting the strategy again and "
+          "re-running would have turned the exam into more practice data."),
+    ]
+
     # --- one split
     bt, et = banks["res"].base_tbl, energy["res"].base_tbl
     net, day = banks["net"], banks["net"].idxmax()
@@ -513,12 +583,17 @@ def build() -> None:
         "<b>Flat costs.</b> Real spreads and borrow fees rise in a crisis, when these trades are busiest. Market "
         "impact and interest on idle cash are left out.",
         "<b>Daily closes.</b> Gaps that open and close within a day are invisible.",
+        "<b>One exam, now used.</b> The unseen data has been seen. Any new idea needs new data, such as other "
+        "countries or prices from after this report.",
+        "<b>Older costs were higher.</b> Five basis points is too little for the early 2000s, so the true 2003 to 2014 "
+        "result would be worse.",
         "<b>Later corrections.</b> The accounting was fixed after the first 12-year run had been seen. The trading "
         "rules were not changed.",
     ])
     story += section("Run it yourself") + [
         P("pip install -r requirements-dev.txt<br/>python main.py --universe energy<br/>"
-          "python -m statarb.walkforward<br/>python docs/build_report.py", code),
+          "python -m statarb.walkforward<br/>python -m statarb.holdout develop<br/>"
+          "python -m statarb.holdout test<br/>python docs/build_report.py", code),
         P("Yahoo revises its adjusted prices and the test runs to the latest close, so a new run will differ "
           f"slightly. This report uses prices to {pd.Timestamp(meta['end']).day} "
           f"{pd.Timestamp(meta['end']):%B %Y}. For research and education, not investment advice.")]
@@ -532,7 +607,8 @@ def build() -> None:
 
     out = DOCS / "Project_Report.pdf"
     SimpleDocTemplate(str(out), pagesize=A4, leftMargin=TEXT_X - 6, rightMargin=RIGHT - 6, topMargin=1.7 * cm,
-                      bottomMargin=1.9 * cm, title="Twelve years of pairs trading, and no reliable edge after costs",
+                      bottomMargin=1.9 * cm,
+                      title="Twenty-four years of pairs trading, and no reliable edge after costs",
                       author=AUTHOR, lang="en").build(story, onFirstPage=footer, onLaterPages=footer)
     print(f"wrote {out}")
 

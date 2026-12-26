@@ -3,11 +3,12 @@
 [![tests](https://github.com/shayanponnannamalchira/pairs_trading_statistical_arbitrage/actions/workflows/tests.yml/badge.svg)](https://github.com/shayanponnannamalchira/pairs_trading_statistical_arbitrage/actions/workflows/tests.yml)
 
 Does the classic cointegration pairs trade still make money in US stocks after costs? This project builds the full
-strategy, tests it over 12 years and 5 sectors on data it has not seen, and checks whether the statistics pick better
-pairs than chance.
+strategy, tests it over 24 years and 10 sectors with pairs always chosen from past data, and checks whether the
+statistics pick better pairs than chance.
 
-**Answer: no.** Over 1,086 trades the strategy earned a Sharpe ratio of 0.13 after costs. Randomly chosen pairs,
-traded by the same rules, did at least as well 17% of the time.
+**Answer: no.** From 2015 to 2026, over 1,086 trades in five sectors, the strategy earned a Sharpe ratio of 0.13 after costs. Randomly chosen pairs,
+traded by the same rules, did at least as well 17% of the time. I then improved the strategy and tested it once on
+unseen data, with the choice and pass mark committed beforehand. It failed: Sharpe ratio -0.16.
 
 ![Walk-forward results](docs/walk_forward.png)
 
@@ -19,6 +20,8 @@ traded by the same rules, did at least as well 17% of the time.
 - **Walk-forward engine:** choose pairs on 3 years, trade 6 months, roll forward. 24 periods, 20,926 pair tests, run in
   parallel.
 - **Placebo test:** 1,000 random-pair portfolios per period, as a benchmark for the selection step.
+- **Pre-registered holdout:** 32 versions compared on one dataset, then the chosen one run once on years and sectors
+  never used before.
 - **Two hedge ratios:** a fixed OLS fit, and a Kalman filter that updates daily.
 - **ML entry filter:** logistic regression trained only on past data.
 - **Realistic accounting:** next-day fills, a fixed number of shares per trade, costs on both legs, borrow fees, block-bootstrap intervals.
@@ -48,10 +51,28 @@ portfolios that did at least as well.
 - **Banks look best, but not convincingly.** Their p-value of 0.058 becomes 0.29 once corrected for testing five sectors.
   The bank ML result (Sharpe 0.62) is the only one of 18 whose interval excludes zero, which is about what luck would give.
 - **The ML filter is promising, not proven.** It raised the Sharpe ratio in all five sectors. Compared on the same days,
-  the combined gain is 0.17, with an interval of -0.11 to 0.47.
+  the combined gain is 0.17, with an interval of -0.11 to 0.47. It hurt most other versions of the strategy (see the holdout test).
 - **The Kalman hedge did not help.** Combined change: -0.07 (-0.37 to 0.22).
 - **Costs matter.** The Sharpe ratio is 0.35 with no trading cost, 0.13 at 5 bps and -0.09 at 10 bps.
 - **Close to market-neutral.** Beta to SPY is 0.018. Yearly alpha is 0.0% (t = -0.1).
+
+### Holdout test: do improvements survive on unseen data?
+
+Five changes were tried in all 32 combinations on the data above. A change was kept only if it helped on average over
+the 16 matched comparisons. Three were kept: up to 20 pairs, no stop-loss, and more money in calmer pairs. The choice
+and the pass mark were [committed](https://github.com/shayanponnannamalchira/pairs_trading_statistical_arbitrage/commit/511865ee3776feae4f512fa086af1ca04c3eb0f2)
+before the unseen data was traded.
+
+| Data | Original Sharpe (95% CI) | Improved Sharpe (95% CI) | Placebo p, improved |
+|---|---|---|---|
+| Seen: five sectors, 2015-2026 | 0.13 (-0.41 to 0.67) | 0.28 (-0.36 to 0.86) | |
+| Unseen: same sectors, 2003-2014 | -0.20 (-0.69 to 0.33) | 0.00 (-0.51 to 0.56) | 0.77 |
+| Unseen: five new sectors, 2015-2026 | -0.34 (-0.90 to 0.20) | -0.39 (-0.95 to 0.12) | 0.77 |
+| **All unseen data** | -0.25 (-0.59 to 0.11) | **-0.16 (-0.52 to 0.19)** | **0.84** |
+
+**Failed.** The pass mark was an interval above zero and a placebo p below 0.05. The improved version beat the original
+by 0.09, but that is within luck (-0.11 to 0.29). It was not adjusted and re-run, because that would turn the holdout
+into more training data.
 
 ### Single split, trained 2019-2022, tested 2023-2026
 
@@ -77,7 +98,9 @@ pip install -r requirements.txt
 python main.py                     # US banks, single split; writes a report, CSVs and charts to outputs/
 python main.py --universe energy   # or banks, utilities, staples, semis
 python main.py --live              # also print dry-run Alpaca orders (needs alpaca-py to see an account)
-python -m statarb.walkforward      # the 12-year study; writes results/ (about 3 minutes on 7 cores)
+python -m statarb.walkforward      # the 12-year study; writes results/ (about 3 minutes on 9 cores)
+python -m statarb.holdout develop  # compare 32 versions on the same data (about 2 minutes)
+python -m statarb.holdout test     # the chosen version on unseen data (about 6 minutes)
 ```
 
 Prices come from Yahoo Finance and are cached in `data/`. Yahoo revises adjusted prices and the test runs to today, so
@@ -134,10 +157,11 @@ The tests run offline on synthetic prices. GitHub Actions runs them on Python 3.
 | `statarb/strategy.py` | Hedge ratios, z-score, trading rules |
 | `statarb/backtest.py` | Returns, costs, metrics, charts |
 | `statarb/walkforward.py` | Walk-forward study and placebo test |
+| `statarb/holdout.py` | 32-version comparison and the one-time holdout test |
 | `statarb/ml_filter.py` | Entry filter |
 | `statarb/pipeline.py` | Single-split run: select, backtest, compare |
 | `statarb/data.py`, `statarb/live.py`, `statarb/config.py` | Prices, Alpaca paper orders, every setting |
-| `results/` | Saved output of the walk-forward study |
+| `results/` | Saved output of the walk-forward and holdout studies |
 | `docs/build_report.py` | Rebuilds the PDF report and the charts above |
 
 ## Limitations
@@ -145,6 +169,7 @@ The tests run offline on synthetic prices. GitHub Actions runs them on Python 3.
 - **Survivorship bias:** the stock lists are companies that still trade today, which flatters the results. CMA, CTRA and
   QRVO were left out because Yahoo no longer serves their history.
 - Slippage, market impact and interest on idle cash are not modelled. Costs and borrow fees are flat assumptions.
+- The holdout data has now been used once, so any new idea needs new data.
 - Daily closing prices only, so gaps that open and close within a day are invisible.
 - The Alpaca module has been tested only as a dry run without an account.
 
