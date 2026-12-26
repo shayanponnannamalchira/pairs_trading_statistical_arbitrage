@@ -7,9 +7,9 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from config import Config
-from pairs import Pair
-from strategy import compute_spread, rolling_zscore
+from statarb.config import Config
+from statarb.pairs import Pair
+from statarb.strategy import compute_spread, rolling_zscore
 
 FEATURES = ["z", "abs_z", "dz_5", "vol_20", "half_life"]
 

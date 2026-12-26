@@ -1,19 +1,24 @@
 """Interactive dashboard: streamlit run app.py"""
+import json
 from collections import Counter
 from datetime import date, timedelta
+from pathlib import Path
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from backtest import PairResult, portfolio_returns, sharpe_ci
-from config import BANKS, ENERGY, Config
-from data import load_prices
-from pairs import select_pairs
-from pipeline import run_pipeline, split
+from statarb.backtest import PairResult, portfolio_returns, sharpe_ci
+from statarb.config import UNIVERSES as TICKERS
+from statarb.config import Config
+from statarb.data import load_prices
+from statarb.pairs import select_pairs
+from statarb.pipeline import run_pipeline, split
 
 BLUE, ORANGE, INK, MUTED, GRID, PAIR_GREY = "#257de0", "#f47230", "#191919", "#666666", "#e6e6e6", "#c4c4c4"
-UNIVERSES = {"US banks": BANKS, "US energy": ENERGY}
+UNIVERSES = {f"US {name}": tickers for name, tickers in TICKERS.items()}
+RESULTS = Path(__file__).parent / "results"      # written by python -m statarb.walkforward
+VARIANTS = {"static": "Fixed hedge", "kalman": "Kalman hedge", "ml": "Fixed hedge + ML filter"}
 PCT = st.column_config.NumberColumn
 
 st.set_page_config(page_title="Pairs Trading Lab", page_icon=":material/monitoring:", layout="wide")
@@ -88,6 +93,59 @@ def results_table(table: pd.DataFrame) -> None:
         "turnover_per_year": PCT("Turnover / yr", format="%.1fx")})
 
 
+@st.cache_data
+def walk_forward_results() -> tuple[dict, pd.DataFrame, pd.DataFrame]:
+    return (json.loads((RESULTS / "summary.json").read_text(encoding="utf-8")),
+            pd.read_csv(RESULTS / "daily_returns.csv", index_col="date", parse_dates=True),
+            pd.read_csv(RESULTS / "placebo_sharpes.csv"))
+
+
+def placebo_chart(sharpes: pd.Series, actual: float) -> go.Figure:
+    fig = go.Figure(go.Histogram(x=sharpes, nbinsx=40, marker_color=PAIR_GREY, name="Random pairs",
+                                 hovertemplate="Sharpe %{x}: %{y} portfolios<extra></extra>"))
+    fig.add_vline(x=actual, line=dict(color=BLUE, width=3), annotation_text=f"Selected pairs {actual:.2f}",
+                  annotation_font_color=BLUE)
+    return style(fig, 340, "Random portfolios").update_layout(hovermode="closest", bargap=0.05,
+                                                              xaxis_title="Sharpe ratio", showlegend=False)
+
+
+def walk_forward_tab() -> None:
+    summary, daily, placebo = walk_forward_results()
+    meta, rows = summary["meta"], pd.DataFrame(summary["rows"])
+    st.markdown(f"Choose pairs on 3 years of prices, trade them for 6 months, roll forward and repeat: "
+                f"**{meta['periods']} periods, {meta['start'][:4]} to {meta['end'][:4]}, {meta['trades']:,} trades**. "
+                f"Fixed settings, so the sidebar does not change this tab.")
+    sector = st.selectbox("Sector", ["all", *TICKERS], format_func=lambda s: "All five sectors" if s == "all" else s)
+    mine = rows[rows["sector"] == sector].set_index("variant")
+    test = summary["placebo"][sector]
+    best = mine.loc["static"]
+    tiles = st.columns(4)
+    tiles[0].metric("Return per year", f"{best['annual_return']:.1%}")
+    tiles[1].metric("Sharpe ratio", f"{best['sharpe']:.2f}")
+    tiles[2].metric("Max drawdown", f"{best['max_drawdown']:.1%}")
+    tiles[3].metric("Placebo p-value", f"{test['p_value']:.2f}",
+                    help="Share of random-pair portfolios that did at least as well as the selected pairs.")
+    fig = go.Figure()
+    for variant, color in zip(VARIANTS, (BLUE, INK, ORANGE), strict=True):
+        net = daily[f"{sector}_{variant}"].dropna()
+        fig.add_scatter(x=net.index, y=(1 + net).cumprod() - 1, name=VARIANTS[variant], mode="lines",
+                        line=dict(color=color, width=2), hovertemplate="%{y:.1%}")
+    fig.add_hline(y=0, line=dict(color=MUTED, width=1))
+    st.plotly_chart(style(fig, 400, "Cumulative return", ".0%"), width="stretch")
+    st.subheader("Do the chosen pairs beat random pairs?")
+    st.plotly_chart(placebo_chart(placebo[sector], best["sharpe"]), width="stretch")
+    st.caption(f"{len(placebo):,} portfolios of random same-sector pairs, traded with the same rules and costs.")
+    st.subheader("All results")
+    shown = rows.assign(variant=rows["variant"].map(VARIANTS))
+    shown[["annual_return", "annual_vol", "max_drawdown"]] *= 100
+    st.dataframe(shown, hide_index=True, width="stretch", column_config={
+        "sector": "Sector", "variant": "Strategy",
+        "annual_return": PCT("Return / yr", format="%.1f%%"), "annual_vol": PCT("Volatility", format="%.1f%%"),
+        "sharpe": PCT("Sharpe", format="%.2f"), "sharpe_lo": PCT("95% low", format="%.2f"),
+        "sharpe_hi": PCT("95% high", format="%.2f"), "max_drawdown": PCT("Max drawdown", format="%.1f%%"),
+        "turnover_per_year": PCT("Turnover / yr", format="%.1fx")})
+
+
 defaults = Config()
 with st.sidebar:
     st.header("Settings")
@@ -136,8 +194,11 @@ missing = sorted(set(cfg.universe) - set(prices.columns))
 if missing:
     st.warning(f"Left out for lack of price data: {', '.join(missing)}. Use Refresh prices in the sidebar to retry.")
 
-overview, explorer, signals_tab, method = st.tabs(
-    ["Performance", "Pair explorer", "Latest signals", "Method and limits"])
+overview, history, explorer, signals_tab, method = st.tabs(
+    ["Performance", "12-year walk-forward", "Pair explorer", "Latest signals", "Method and limits"])
+
+with history:
+    walk_forward_tab()
 
 with overview:
     total, (lo, hi) = result.base_tbl.loc["PORTFOLIO"], sharpe_ci(portfolio_returns(result.base))
@@ -197,14 +258,15 @@ with method:
 1. **Train** ({result.train.index[0]:%b %Y} to {result.train.index[-1]:%b %Y}): test every pair for cointegration,
    fit the hedge ratio, and keep the best {cfg.top_n}.
 2. **Test** ({result.test.index[0]:%b %Y} to {result.test.index[-1]:%b %Y}): trade those pairs with everything frozen.
-   Signals fill one day later and every trade pays {cfg.cost_bps:g} bps per side, per leg.
+   Signals fill one day later. Every trade pays {cfg.cost_bps:g} bps per side, per leg, and short legs pay a
+   {cfg.borrow_bps / 100:g}% yearly borrow fee.
 
 **What to keep in mind**
 
 - {info['n_tests']} pairs were tested and {info['n_coint']} passed Engle-Granger in both
   directions (p < {cfg.pvalue_max}) and the Johansen test.
   At most about {info['expected_false_positives_upper_bound']} would pass by chance alone.
-- This is one train/test split, so one draw of luck.
+- This is one train/test split, so one draw of luck. The walk-forward tab repeats the test over 12 years.
 - The universe is made of companies that still exist today (survivorship bias).
-- Borrow fees, slippage and market impact are not modelled.
+- Slippage and market impact are not modelled.
 """)

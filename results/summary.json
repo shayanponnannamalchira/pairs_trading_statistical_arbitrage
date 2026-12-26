@@ -1,0 +1,348 @@
+{
+ "rows": [
+  {
+   "sector": "banks",
+   "variant": "static",
+   "annual_return": 0.01615287360704243,
+   "annual_vol": 0.037524418894823046,
+   "sharpe": 0.44586228589273597,
+   "sharpe_lo": -0.14522543372728397,
+   "sharpe_hi": 1.0441219674449924,
+   "max_drawdown": -0.09569118517155073,
+   "turnover_per_year": 10.043175024908667
+  },
+  {
+   "sector": "banks",
+   "variant": "ml",
+   "annual_return": 0.02098149170464647,
+   "annual_vol": 0.03250619772814589,
+   "sharpe": 0.6551080828015586,
+   "sharpe_lo": 0.09680205433102994,
+   "sharpe_hi": 1.2262249510042729,
+   "max_drawdown": -0.07600788183631724,
+   "turnover_per_year": 6.96326801727001
+  },
+  {
+   "sector": "banks",
+   "variant": "kalman",
+   "annual_return": 0.011521431804284887,
+   "annual_vol": 0.03559511474499382,
+   "sharpe": 0.3397052665102582,
+   "sharpe_lo": -0.26826482108794236,
+   "sharpe_hi": 0.9713017075895966,
+   "max_drawdown": -0.08837501037407491,
+   "turnover_per_year": 10.244038525406843
+  },
+  {
+   "sector": "energy",
+   "variant": "static",
+   "annual_return": -0.01693518581188591,
+   "annual_vol": 0.04031728941051863,
+   "sharpe": -0.4034599241352929,
+   "sharpe_lo": -0.9653854362643719,
+   "sharpe_hi": 0.14599751473674108,
+   "max_drawdown": -0.26069617255400834,
+   "turnover_per_year": 5.791564264363999
+  },
+  {
+   "sector": "energy",
+   "variant": "ml",
+   "annual_return": -0.01265248549847009,
+   "annual_vol": 0.03687231409502742,
+   "sharpe": -0.3268745576195267,
+   "sharpe_lo": -0.9111834289583042,
+   "sharpe_hi": 0.2375749798831819,
+   "max_drawdown": -0.2246743259377726,
+   "turnover_per_year": 4.418997010959814
+  },
+  {
+   "sector": "energy",
+   "variant": "kalman",
+   "annual_return": -0.013760602939330346,
+   "annual_vol": 0.03819132182706883,
+   "sharpe": -0.3437001800445375,
+   "sharpe_lo": -0.9107197261603892,
+   "sharpe_hi": 0.23896898503968228,
+   "max_drawdown": -0.1968461160489885,
+   "turnover_per_year": 6.059382265028231
+  },
+  {
+   "sector": "utilities",
+   "variant": "static",
+   "annual_return": 0.0002813022452929914,
+   "annual_vol": 0.021542183562880214,
+   "sharpe": 0.02382702422000421,
+   "sharpe_lo": -0.5618696717114743,
+   "sharpe_hi": 0.6256712675893588,
+   "max_drawdown": -0.0899860240689806,
+   "turnover_per_year": 9.474061773497178
+  },
+  {
+   "sector": "utilities",
+   "variant": "ml",
+   "annual_return": 0.0016971317255367602,
+   "annual_vol": 0.015932797003971818,
+   "sharpe": 0.11439485937378806,
+   "sharpe_lo": -0.45867406203247285,
+   "sharpe_hi": 0.7413517213998752,
+   "max_drawdown": -0.06895662008048531,
+   "turnover_per_year": 6.394154765858519
+  },
+  {
+   "sector": "utilities",
+   "variant": "kalman",
+   "annual_return": -0.003499716219884208,
+   "annual_vol": 0.02331726494205583,
+   "sharpe": -0.1386808994575945,
+   "sharpe_lo": -0.7732463372371077,
+   "sharpe_hi": 0.5168162190936313,
+   "max_drawdown": -0.14455329999806998,
+   "turnover_per_year": 9.474061773497178
+  },
+  {
+   "sector": "staples",
+   "variant": "static",
+   "annual_return": -0.0036398942131522505,
+   "annual_vol": 0.019636565129803996,
+   "sharpe": -0.1758824204557405,
+   "sharpe_lo": -0.7074121190364615,
+   "sharpe_hi": 0.37326230957369794,
+   "max_drawdown": -0.06716618496104432,
+   "turnover_per_year": 4.55290601129193
+  },
+  {
+   "sector": "staples",
+   "variant": "ml",
+   "annual_return": -0.0019764406439083393,
+   "annual_vol": 0.01821867629107077,
+   "sharpe": -0.09948359450030046,
+   "sharpe_lo": -0.6143749528742436,
+   "sharpe_hi": 0.4306408293234195,
+   "max_drawdown": -0.06988424670301996,
+   "turnover_per_year": 3.715974759216207
+  },
+  {
+   "sector": "staples",
+   "variant": "kalman",
+   "annual_return": -0.0012414519986494454,
+   "annual_vol": 0.01995948591319604,
+   "sharpe": -0.05225499894569667,
+   "sharpe_lo": -0.5671244883672624,
+   "sharpe_hi": 0.5030681415797192,
+   "max_drawdown": -0.0662418730646418,
+   "turnover_per_year": 4.9546330122882765
+  },
+  {
+   "sector": "semis",
+   "variant": "static",
+   "annual_return": 0.014913993514130253,
+   "annual_vol": 0.051179721863745656,
+   "sharpe": 0.3147743361016143,
+   "sharpe_lo": -0.2186232859571902,
+   "sharpe_hi": 0.8150223699518481,
+   "max_drawdown": -0.08248669324068403,
+   "turnover_per_year": 6.494586516107605
+  },
+  {
+   "sector": "semis",
+   "variant": "ml",
+   "annual_return": 0.014718708241502565,
+   "annual_vol": 0.04353370964676781,
+   "sharpe": 0.3573518493229523,
+   "sharpe_lo": -0.15694505527630964,
+   "sharpe_hi": 0.8303441453495812,
+   "max_drawdown": -0.07045678608700412,
+   "turnover_per_year": 4.55290601129193
+  },
+  {
+   "sector": "semis",
+   "variant": "kalman",
+   "annual_return": 0.011337208763823936,
+   "annual_vol": 0.0504101295878797,
+   "sharpe": 0.24876121939950824,
+   "sharpe_lo": -0.27426882966303195,
+   "sharpe_hi": 0.7216058706800041,
+   "max_drawdown": -0.08268160421358306,
+   "turnover_per_year": 6.528063766190634
+  },
+  {
+   "sector": "all",
+   "variant": "static",
+   "annual_return": 0.002583208998056641,
+   "annual_vol": 0.017143051939936618,
+   "sharpe": 0.15906076937369315,
+   "sharpe_lo": -0.4043875548779921,
+   "sharpe_hi": 0.7091307423295409,
+   "max_drawdown": -0.05076044867140084,
+   "turnover_per_year": 7.2712587180338755
+  },
+  {
+   "sector": "all",
+   "variant": "ml",
+   "annual_return": 0.004864192708941895,
+   "annual_vol": 0.014796912377110977,
+   "sharpe": 0.33533311816320827,
+   "sharpe_lo": -0.21772593583163818,
+   "sharpe_hi": 0.882254609743738,
+   "max_drawdown": -0.03938855048106282,
+   "turnover_per_year": 5.209060112919296
+  },
+  {
+   "sector": "all",
+   "variant": "kalman",
+   "annual_return": 0.0013086630578356129,
+   "annual_vol": 0.01661223903799928,
+   "sharpe": 0.08703133698275621,
+   "sharpe_lo": -0.4661870708842785,
+   "sharpe_hi": 0.6413995168147385,
+   "max_drawdown": -0.052098614722232206,
+   "turnover_per_year": 7.452035868482231
+  }
+ ],
+ "placebo": {
+  "banks": {
+   "median": 0.0779324319428944,
+   "p95": 0.43830869070201156,
+   "p_value": 0.04695304695304695
+  },
+  "energy": {
+   "median": -0.19209971514462545,
+   "p95": 0.19135130026221797,
+   "p_value": 0.8091908091908092
+  },
+  "utilities": {
+   "median": 0.1323295053649216,
+   "p95": 0.5295798395113257,
+   "p_value": 0.6753246753246753
+  },
+  "staples": {
+   "median": -0.00815517069788425,
+   "p95": 0.4145556302032316,
+   "p_value": 0.7322677322677322
+  },
+  "semis": {
+   "median": -0.02016871292130701,
+   "p95": 0.39059206935146257,
+   "p_value": 0.0919080919080919
+  },
+  "all": {
+   "median": -0.03436607251480978,
+   "p95": 0.31127705187636956,
+   "p_value": 0.18981018981018982
+  }
+ },
+ "market": {
+  "static": {
+   "beta": 0.02331934979672272,
+   "beta_t": 4.4232281804945135,
+   "alpha_per_year": -0.0005592264593439389,
+   "alpha_t": -0.11479847383468683
+  },
+  "ml": {
+   "beta": 0.022172048854225274,
+   "beta_t": 4.8910708893517105,
+   "alpha_per_year": 0.0018375515804434346,
+   "alpha_t": 0.4369522264839737
+  },
+  "kalman": {
+   "beta": 0.020177194017190554,
+   "beta_t": 3.703801735522163,
+   "alpha_per_year": -0.0013974556391954543,
+   "alpha_t": -0.28460249019926753
+  }
+ },
+ "costs": [
+  {
+   "cost_bps": 0,
+   "variant": "static",
+   "sharpe": 0.3713807387405118
+  },
+  {
+   "cost_bps": 0,
+   "variant": "ml",
+   "sharpe": 0.5113439630626958
+  },
+  {
+   "cost_bps": 0,
+   "variant": "kalman",
+   "sharpe": 0.31159634305009803
+  },
+  {
+   "cost_bps": 2,
+   "variant": "static",
+   "sharpe": 0.2864322235299612
+  },
+  {
+   "cost_bps": 2,
+   "variant": "ml",
+   "sharpe": 0.44095697613318907
+  },
+  {
+   "cost_bps": 2,
+   "variant": "kalman",
+   "sharpe": 0.2217335505445753
+  },
+  {
+   "cost_bps": 5,
+   "variant": "static",
+   "sharpe": 0.15906076937369296
+  },
+  {
+   "cost_bps": 5,
+   "variant": "ml",
+   "sharpe": 0.33533311816320827
+  },
+  {
+   "cost_bps": 5,
+   "variant": "kalman",
+   "sharpe": 0.08703133698275606
+  },
+  {
+   "cost_bps": 10,
+   "variant": "static",
+   "sharpe": -0.05296046150786474
+  },
+  {
+   "cost_bps": 10,
+   "variant": "ml",
+   "sharpe": 0.15926669668514365
+  },
+  {
+   "cost_bps": 10,
+   "variant": "kalman",
+   "sharpe": -0.13709038929563394
+  },
+  {
+   "cost_bps": 20,
+   "variant": "static",
+   "sharpe": -0.47515942630008046
+  },
+  {
+   "cost_bps": 20,
+   "variant": "ml",
+   "sharpe": -0.192366570728917
+  },
+  {
+   "cost_bps": 20,
+   "variant": "kalman",
+   "sharpe": -0.5829925978567486
+  }
+ ],
+ "meta": {
+  "start": "2015-01-06",
+  "end": "2026-12-24",
+  "days": 3011,
+  "periods": 24,
+  "placebo_draws": 1000,
+  "pair_tests": 20926,
+  "pairs_traded": 437,
+  "trades": 1086,
+  "win_rate": 0.6316758747697975,
+  "periods_with_ml": 112,
+  "sector_periods": 120,
+  "formation_days": 756,
+  "trading_days": 126,
+  "cost_bps": 5.0,
+  "borrow_bps": 50.0
+ }
+}

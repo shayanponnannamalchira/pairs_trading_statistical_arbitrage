@@ -2,13 +2,13 @@
 import numpy as np
 import pandas as pd
 
-import data
-from backtest import backtest_pair, extract_trades, net_returns
-from config import Config
-from live import orders_to_place
-from ml_filter import label_events
-from pairs import Pair, half_life
-from strategy import generate_positions, rolling_zscore
+from statarb import data
+from statarb.backtest import backtest_pair, extract_trades, net_returns
+from statarb.config import Config
+from statarb.live import orders_to_place
+from statarb.ml_filter import label_events
+from statarb.pairs import Pair, half_life
+from statarb.strategy import generate_positions, rolling_zscore
 
 
 def test_zscore_is_causal():
@@ -24,7 +24,7 @@ def test_state_machine():
 
 def test_costs_round_trip():
     pos = pd.Series([0, 1, 1, 0, 0.0])
-    _, turnover, net = net_returns(pos, pd.Series(0.0, index=pos.index), beta=1.0, cost_bps=5)
+    _, turnover, _, net = net_returns(pos, pd.Series(0.0, index=pos.index), beta=1.0, cost_bps=5)
     assert np.isclose(net.sum(), -2 * 5 / 1e4) and turnover.sum() == 2
 
 
@@ -105,7 +105,7 @@ def test_sharpe_ci_brackets_point_estimate():
     import numpy as np
     import pandas as pd
 
-    from backtest import sharpe_ci
+    from statarb.backtest import sharpe_ci
 
     rng = np.random.default_rng(1)
     net = pd.Series(rng.normal(0.0005, 0.01, 1000))
@@ -119,8 +119,8 @@ def test_pair_selection_ignores_column_order():
     import numpy as np
     import pandas as pd
 
-    from config import Config
-    from pairs import select_pairs
+    from statarb.config import Config
+    from statarb.pairs import select_pairs
 
     rng = np.random.default_rng(2)
     n = 750
@@ -143,7 +143,7 @@ def test_johansen_separates_cointegrated_from_independent_walks():
     import numpy as np
     import pandas as pd
 
-    from pairs import johansen_passes
+    from statarb.pairs import johansen_passes
 
     rng = np.random.default_rng(3)
     n = 750

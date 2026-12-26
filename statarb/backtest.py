@@ -8,9 +8,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from config import Config
-from pairs import Pair
-from strategy import compute_spread, generate_positions, rolling_zscore
+from statarb.config import Config
+from statarb.pairs import Pair
+from statarb.strategy import generate_positions, hedged_spread, rolling_zscore
 
 
 @dataclass
@@ -20,22 +20,22 @@ class PairResult:
     trades: list  # net pnl per round trip, as a fraction of the pair's gross capital
 
 
-def spread_returns(prices: pd.DataFrame, pair: Pair) -> pd.Series:
-    """Daily return of long $1 of Y, short $beta of X. Simple returns, because dollar PnL is linear in them."""
-    return prices[pair.y].pct_change() - pair.beta * prices[pair.x].pct_change()
-
-
-def net_returns(pos: pd.Series, spread_ret: pd.Series, beta: float, cost_bps: float):
+def net_returns(pos: pd.Series, spread_ret: pd.Series, beta: float | pd.Series, cost_bps: float,
+                borrow_bps: float = 0.0):
     """pos[t] = position held after the close of day t, so it earns day t+1's return.
 
-    Return is per $ of gross notional (1 long leg + |beta| short leg).
-    Cost = cost_bps on every unit of notional traded, charged on the day the position changes.
+    spread_ret[t] and beta[t] belong to the position held into day t. Returns are per $ of gross notional
+    (1 of Y + |beta| of X). Trading cost = cost_bps on every unit of notional traded, charged on the day the
+    position changes. borrow_bps is a yearly fee on the short leg: X when long the spread, Y when short it.
     """
-    gross = pos.shift(1).fillna(0.0) * spread_ret / (1.0 + abs(beta))
+    held, size = pos.shift(1).fillna(0.0), 1.0 + abs(beta)
+    gross = held * spread_ret / size
     turnover = pos.diff().abs()
     turnover.iloc[0] = abs(pos.iloc[0])
-    net = gross - turnover * cost_bps / 1e4
-    return gross, turnover, net
+    short_value = (held > 0) * abs(beta) / size + (held < 0) / size
+    borrow = short_value * borrow_bps / 1e4 / 252
+    net = gross - turnover * cost_bps / 1e4 - borrow
+    return gross, turnover, borrow, net
 
 
 def extract_trades(pos: pd.Series, net: pd.Series) -> list:
@@ -56,16 +56,25 @@ def extract_trades(pos: pd.Series, net: pd.Series) -> list:
 
 def backtest_pair(prices: pd.DataFrame, pair: Pair, cfg: Config,
                   entry_ok: pd.Series | None = None) -> PairResult:
-    spread = compute_spread(prices, pair)                  # training-window beta
+    spread, beta = hedged_spread(prices, pair, cfg)
     z = rolling_zscore(spread, cfg.z_window)               # trailing; warm-up uses train tail
     test = prices.index[prices.index >= pd.Timestamp(cfg.test_start)]
+    if entry_ok is None:
+        entry_ok = pd.Series(True, index=test)
+    entry_ok = entry_ok.reindex(test).fillna(False).astype(bool) & (beta.loc[test] > 0)
     sig = generate_positions(z.loc[test], cfg, entry_ok)   # starts flat on first test day
-    pos = sig["target"].shift(cfg.exec_lag).fillna(0.0).astype(float)
+    target = sig["target"]
+    pos = target.shift(cfg.exec_lag).fillna(0.0).astype(float)
     pos.iloc[-1] = 0.0                                     # liquidate at end of test window
-    spread_ret = spread_returns(prices, pair).loc[test]
-    gross, turnover, net = net_returns(pos, spread_ret, pair.beta, cfg.cost_bps)
-    daily = pd.DataFrame({"z": z.loc[test], "spread": spread.loc[test], "target": sig["target"],
-                          "pos": pos, "spread_ret": spread_ret, "gross": gross, "turnover": turnover, "net": net})
+    # The hedge ratio is locked in when the signal fires and kept until that trade closes.
+    locked = beta.loc[test].where(target != target.shift(1)).ffill()
+    held_beta = locked.shift(cfg.exec_lag + 1).fillna(pair.beta)
+    # Simple returns, because dollar PnL is linear in them: long $1 of Y, short $beta of X.
+    spread_ret = (prices[pair.y].pct_change().loc[test] - held_beta * prices[pair.x].pct_change().loc[test])
+    gross, turnover, borrow, net = net_returns(pos, spread_ret, held_beta, cfg.cost_bps, cfg.borrow_bps)
+    daily = pd.DataFrame({"z": z.loc[test], "spread": spread.loc[test], "target": target, "pos": pos,
+                          "spread_ret": spread_ret, "gross": gross, "turnover": turnover, "borrow": borrow,
+                          "net": net})
     return PairResult(pair, daily, extract_trades(pos, net))
 
 

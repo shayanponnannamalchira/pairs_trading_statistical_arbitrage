@@ -5,7 +5,7 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-import data
+from statarb import data
 
 
 @pytest.fixture
@@ -31,6 +31,7 @@ def app(monkeypatch):
 def test_dashboard_renders_and_reacts_to_costs(app):
     app.run()
     assert not app.exception and not app.error
+    assert any(m.label == "Placebo p-value" for m in app.metric)      # walk-forward tab rendered
     before = app.metric[0].value
     next(s for s in app.slider if s.label.startswith("Trading cost")).set_value(30.0).run()
     assert not app.exception and app.metric[0].value != before

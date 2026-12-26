@@ -3,8 +3,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from config import Config
-from pipeline import run_pipeline
+from statarb.config import Config
+from statarb.pipeline import run_pipeline
 
 CFG = Config(universe=["A", "B", "C", "D"])
 

@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 import yfinance as yf
 
-from config import Config
+from statarb.config import Config
 
 
 def _fetch_close(tickers: list, cfg: Config) -> pd.DataFrame:
@@ -56,7 +56,8 @@ def clean_prices(prices: pd.DataFrame, cfg: Config, max_missing: float = 0.05) -
     return prices[(prices > 0).all(axis=1)]
 
 
-def load_prices(cfg: Config, refresh: bool = False) -> pd.DataFrame:
+def load_raw(cfg: Config, refresh: bool = False) -> pd.DataFrame:
+    """Prices as downloaded, gaps included. Uses the cache when it is recent enough."""
     cache = cache_path(cfg)
     prices = None
     if cache.exists() and not refresh:
@@ -72,4 +73,8 @@ def load_prices(cfg: Config, refresh: bool = False) -> pd.DataFrame:
                 "Yahoo availability, then re-run). Nothing was cached.")
         cache.parent.mkdir(parents=True, exist_ok=True)
         prices.to_csv(cache)
-    return clean_prices(prices, cfg)
+    return prices
+
+
+def load_prices(cfg: Config, refresh: bool = False) -> pd.DataFrame:
+    return clean_prices(load_raw(cfg, refresh), cfg)

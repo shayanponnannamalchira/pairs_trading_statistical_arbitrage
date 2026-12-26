@@ -3,8 +3,8 @@ import os
 
 import pandas as pd
 
-from config import Config
-from pairs import Pair
+from statarb.config import Config
+from statarb.pairs import Pair
 
 
 def target_shares(signals: pd.DataFrame, pairs: list[Pair], prices: pd.DataFrame, cfg: Config) -> dict:

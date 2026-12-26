@@ -9,7 +9,7 @@ import statsmodels.api as sm
 from statsmodels.tsa.stattools import coint
 from statsmodels.tsa.vector_ar.vecm import coint_johansen
 
-from config import Config
+from statarb.config import Config
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,12 @@ def half_life(spread: pd.Series) -> float:
     if not 0.0 < phi < 1.0:
         return np.inf
     return float(-np.log(2) / np.log(phi))
+
+
+def fit_hedge(log_y: pd.Series, log_x: pd.Series) -> tuple[float, float]:
+    """OLS of log(y) on log(x). Returns (alpha, beta)."""
+    alpha, beta = sm.OLS(log_y, sm.add_constant(log_x)).fit().params
+    return float(alpha), float(beta)
 
 
 def johansen_passes(pair_logp: pd.DataFrame, level: float = 0.95) -> bool:
@@ -55,16 +61,20 @@ def select_pairs(train_prices: pd.DataFrame, cfg: Config) -> tuple[list[Pair], d
         # Engle-Granger depends on which series is the dependent one. Test both directions so the
         # result does not depend on the order of the stock list. Both must pass (conservative), and
         # the direction with the stronger result sets the hedge ratio.
-        p_ab = coint(logp[a], logp[b], trend="c")[1]
-        p_ba = coint(logp[b], logp[a], trend="c")[1]
-        if max(p_ab, p_ba) >= cfg.pvalue_max:
-            continue
+        # Johansen is far cheaper than Engle-Granger, so it goes first. All tests must pass, so the
+        # order changes only the speed, not which pairs are kept.
         if cfg.require_johansen and not johansen_passes(logp[[a, b]]):
+            continue
+        p_ab = coint(logp[a], logp[b], trend="c")[1]
+        if p_ab >= cfg.pvalue_max:
+            continue
+        p_ba = coint(logp[b], logp[a], trend="c")[1]
+        if p_ba >= cfg.pvalue_max:
             continue
         n_coint += 1
         y, x = (a, b) if p_ab <= p_ba else (b, a)
         pvalue = max(p_ab, p_ba)
-        alpha, beta = sm.OLS(logp[y], sm.add_constant(logp[x])).fit().params
+        alpha, beta = fit_hedge(logp[y], logp[x])
         if beta <= 0:   # require a genuine long/short pair
             continue
         hl = half_life(logp[y] - beta * logp[x] - alpha)

@@ -5,9 +5,12 @@
 
 Every number and chart in the report is computed here from the same pipeline that main.py runs,
 so the report cannot drift from the code. Prices come from the cache in data/ (run main.py first).
+The walk-forward section reads results/, written by `python -m statarb.walkforward`.
+Also writes docs/walk_forward.png for the README.
 """
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 import warnings
@@ -40,10 +43,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 warnings.filterwarnings("ignore")
 
-from backtest import portfolio_returns, sharpe_ci, summarize  # noqa: E402
-from config import BANKS, ENERGY, Config  # noqa: E402
-from data import load_prices  # noqa: E402
-from pipeline import run_pipeline  # noqa: E402
+from statarb.backtest import portfolio_returns, sharpe_ci, summarize  # noqa: E402
+from statarb.config import BANKS, ENERGY, Config  # noqa: E402
+from statarb.data import load_prices  # noqa: E402
+from statarb.pipeline import run_pipeline  # noqa: E402
 
 OUT = ROOT / "docs" / "Project_Report.pdf"
 INK, MUTED, GRID = "#1f2933", "#6b7280", "#e5e7eb"
@@ -198,6 +201,36 @@ def fig_example(run, path):
     return pr
 
 
+def load_study() -> dict:
+    folder = ROOT / "results"
+    s = json.loads((folder / "summary.json").read_text(encoding="utf-8"))
+    s["rows"] = pd.DataFrame(s["rows"]).set_index(["sector", "variant"])
+    s["daily"] = pd.read_csv(folder / "daily_returns.csv", index_col="date", parse_dates=True)
+    s["random"] = pd.read_csv(folder / "placebo_sharpes.csv")
+    return s
+
+
+def fig_walkforward(study, path):
+    fig, (left, right) = plt.subplots(1, 2, figsize=(10, 3.6), width_ratios=[1.5, 1])
+    for v, label, c, ls in (("static", "Fixed hedge", BASE_C, "-"), ("kalman", "Kalman hedge", INK, "-"),
+                            ("ml", "Fixed hedge + ML filter", ML_C, "--")):
+        left.plot(((1 + study["daily"][f"all_{v}"].dropna()).cumprod() - 1) * 100, color=c, lw=1.6, ls=ls, label=label)
+    left.axhline(0, color=MUTED, lw=0.6)
+    left.set_title("Five sectors combined, after costs: cumulative return (%)", fontsize=9.5, color=INK, loc="left")
+    left.legend(fontsize=8, frameon=False, loc="upper left")
+    actual = study["rows"].loc[("all", "static"), "sharpe"]
+    right.hist(study["random"]["all"], bins=36, color="#c4c4c4")
+    right.axvline(actual, color=BASE_C, lw=2.2)
+    right.text(actual + 0.02, right.get_ylim()[1] * 0.97, f"selected pairs\nSharpe {actual:.2f}\n"
+               f"p = {study['placebo']['all']['p_value']:.2f}", color=BASE_C, fontsize=8, va="top")
+    right.set_title("Sharpe of 1,000 random-pair portfolios", fontsize=9.5, color=INK, loc="left")
+    for ax in (left, right):
+        style_axes(ax)
+    fig.tight_layout()
+    fig.savefig(path, dpi=160)
+    plt.close(fig)
+
+
 # ----------------------------------------------------------------------------- PDF
 def pct(x, dp=1):
     return f"{x * 100:+.{dp}f}%".replace("+", "") if x >= 0 else f"{x * 100:.{dp}f}%"
@@ -206,7 +239,11 @@ def pct(x, dp=1):
 def build():
     runs = [run_universe("US banks", BANKS), run_universe("US energy", ENERGY)]
     banks, energy = runs
+    study = load_study()
+    wf, meta, placebo, market = study["rows"], study["meta"], study["placebo"], study["market"]
     tmp = Path(tempfile.mkdtemp())
+    wf_png = ROOT / "docs" / "walk_forward.png"
+    fig_walkforward(study, wf_png)
     fig_pipeline(tmp / "pipeline.png")
     fig_forest(runs, tmp / "forest.png")
     fig_equity(runs, tmp / "equity.png")
@@ -272,20 +309,24 @@ def build():
     story += [P("Summary", h1),
               P(f"<b>No. There is no statistically reliable edge.</b> Pairs were chosen on 2019-2022 prices only and "
                 f"traded from {start:%d %b %Y} to {end:%d %b %Y} ({test_days} trading days), after costs of 5 basis "
-                f"points per side on each leg. The bank portfolio returned <b>{pct(bP.total_return)}</b> in total "
+                f"points per side on each leg and a 0.5% yearly borrow fee. "
+                f"The bank portfolio returned <b>{pct(bP.total_return)}</b> in total "
                 f"(Sharpe {bP.sharpe:.2f}) and the energy portfolio <b>{pct(eP.total_return)}</b> "
-                f"(Sharpe {eP.sharpe:.2f}). Every 95% interval for the Sharpe ratio includes zero.")]
+                f"(Sharpe {eP.sharpe:.2f}). Every 95% interval in this split includes zero.")]
     story += bullets([
+        f"<b>Twelve years agree.</b> A walk-forward test over {meta['periods']} half-year periods, five sectors and "
+        f"{meta['trades']:,} trades has a Sharpe of {wf.loc[('all', 'static'), 'sharpe']:.2f}. Random pairs do at "
+        f"least as well {placebo['all']['p_value'] * 100:.0f}% of the time (section 4).",
         f"<b>One day made the whole bank result.</b> On {banks['best_day']:%d %B %Y} the bank portfolio gained "
         f"{pct(banks['best_day_ret'])}, when Northern Trust (NTRS) rose 13%. Without that day the return is "
         f"{pct(banks['without_best'])}. Four of the five bank pairs contain NTRS.",
-        f"<b>The ML entry filter does not generalise.</b> It lifted banks from {pct(bP.total_return)} to "
+        f"<b>The ML entry filter is unproven.</b> In this split it lifted banks from {pct(bP.total_return)} to "
         f"{pct(mP.total_return)} and cut energy from {pct(eP.total_return)} to {pct(emP.total_return)}.",
         f"<b>Selection is close to chance.</b> {b_info['n_coint']} of {b_info['n_tests']} bank pairs passed, when "
         f"up to about {b_info['expected_false_positives_upper_bound']:.0f} could pass by luck alone.",
         "<b>An earlier result was an artefact.</b> A first version tested each pair in one direction only and "
         "reported 5.1% on banks. That figure depended on the order of the stock list. Testing both directions "
-        f"and adding a Johansen test brought it down to {pct(bP.total_return)}.",
+        f"and adding a Johansen test brought it down to 0.4%, and the borrow fee to {pct(bP.total_return)}.",
     ])
     story += [Spacer(1, 4), img(tmp / "forest.png", 16.5),
               P("Figure 1. Sharpe ratio of each portfolio with its 95% interval (circular block bootstrap, "
@@ -322,7 +363,7 @@ def build():
         "<b>Half-life of 2 to 60 days.</b> Regress each day's change in the spread on the previous day's "
         "spread; with slope &lambda;, the half-life is &minus;ln 2 / &lambda; days. Faster is likely noise; "
         "slower ties up capital.",
-        "The five pairs with the lowest p-values are traded.",
+        "Pairs are ranked by p-value and half-life together, and the best five are traded.",
     ])
     story += [P("2.2 Trading rule", h2),
               P("The spread is log(Y) &minus; &beta;&middot;log(X) &minus; &alpha;, with &alpha; and &beta; fitted by "
@@ -332,7 +373,8 @@ def build():
                 "days. After a stop it does not re-enter until z has reverted. Signals are computed at the close "
                 "and filled at the next close."),
               P("2.3 Costs and evaluation", h2),
-              P("Each leg pays 5 basis points per side on the notional traded. Each pair gets an equal share of "
+              P("Each leg pays 5 basis points per side on the notional traded, and the short leg pays 0.5% a year "
+                "while it is held. Each pair gets an equal share of "
                 "capital and every selected pair is reported. Costs matter: before costs the bank portfolio made "
                 f"{pct(banks['gross_total'])} and energy {pct(energy['gross_total'])}. The Sharpe interval uses a "
                 "circular block bootstrap with 10-day blocks, which keeps volatility clustering that a standard "
@@ -389,44 +431,78 @@ def build():
               Spacer(1, 6),
               P("The filter skips about a third of trades in both sectors. It helped banks and hurt energy, by a "
                 "similar size in opposite directions. With one test window per sector, the honest reading is that "
-                "it has no reliable effect."),
+                "it has no reliable effect here. Section 4 repeats the comparison over 12 years."),
               P("3.3 One pair in detail", h2),
               img(tmp / "example.png", 16.5),
               P(f"Figure 5. {ex.pair.y}/{ex.pair.x}, the best bank pair. Shaded spans are days with a position "
                 "open. Most trades open near &plusmn;2 and close as z returns towards zero.", small)]
 
+    # --- walk-forward
+    names = {"static": "Fixed hedge", "kalman": "Kalman hedge", "ml": "ML filter"}
+    wf_rows = [[s.capitalize() if s != "all" else "All five", names[v], pct(r.annual_return),
+                f"{r.sharpe:.2f} [{r.sharpe_lo:.2f}, {r.sharpe_hi:.2f}]", pct(r.max_drawdown),
+                f"{placebo[s]['p_value']:.2f}" if v == "static" else ""] for (s, v), r in wf.iterrows()]
+    cost_at = {(c["cost_bps"], c["variant"]): c["sharpe"] for c in study["costs"]}
+    story += [P("4. Walk-forward test, 2015 to 2026", h1),
+              P(f"One split is one draw of luck. So the same rules were run again on five sectors: choose pairs on "
+                f"three years of prices, trade them for six months, move forward six months and repeat. That gives "
+                f"{meta['periods']} periods, {meta['pair_tests']:,} pair tests and {meta['trades']:,} trades. The "
+                "settings were fixed before the run and not tuned afterwards."),
+              img(wf_png, 16.5),
+              P("Figure 6. Left: equal capital in each sector. Right: the placebo test.", small),
+              KeepTogether([P("Table 3. Walk-forward results after costs", h2),
+                            table([["Sector", "Strategy", "Return / yr", "Sharpe [95% interval]", "Max DD",
+                                    "Placebo p"]] + wf_rows, [2.4, 3.0, 2.2, 4.2, 2.0, 2.0])]),
+              Spacer(1, 6)]
+    story += bullets([
+        f"<b>Placebo test.</b> In every period, {meta['placebo_draws']:,} portfolios of random same-sector pairs were "
+        f"traded with identical rules and costs. The chosen pairs scored {wf.loc[('all', 'static'), 'sharpe']:.2f} "
+        f"against a random median of {placebo['all']['median']:.2f} (p = {placebo['all']['p_value']:.2f}), so "
+        "cointegration testing did not reliably pick better pairs.",
+        f"<b>Banks look best, but not convincingly.</b> The bank placebo p-value is {placebo['banks']['p_value']:.3f}. "
+        f"Corrected for looking at five sectors it is {min(1, 5 * placebo['banks']['p_value']):.2f}.",
+        "<b>A Kalman-filter hedge ratio did not help.</b> Updating the hedge daily gave a Sharpe of "
+        f"{wf.loc[('all', 'kalman'), 'sharpe']:.2f}, below the fixed hedge.",
+        f"<b>The ML filter helped a little, without proof.</b> It raised the Sharpe ratio in all five sectors, to "
+        f"{wf.loc[('all', 'ml'), 'sharpe']:.2f} combined, but that interval still includes zero. Only the bank ML "
+        "result excludes zero, and one in 18 is about what luck would give.",
+        f"<b>Costs matter.</b> The Sharpe ratio of the fixed hedge is {cost_at[0, 'static']:.2f} with no trading cost, "
+        f"{cost_at[5, 'static']:.2f} at 5 basis points and {cost_at[10, 'static']:.2f} at 10.",
+        f"<b>Nearly market-neutral.</b> The beta to SPY is {market['static']['beta']:.3f}: small, but statistically "
+        f"clear (t = {market['static']['beta_t']:.1f}). After removing it, the yearly alpha is "
+        f"{pct(market['static']['alpha_per_year'])} (t = {market['static']['alpha_t']:.1f}).",
+    ])
+
     # --- lessons and limits
-    story += [P("4. What changed from the first version", h1)]
+    story += [P("5. What changed from the first version", h1)]
     story += bullets([
         "<b>Order dependence.</b> The first version ran Engle-Granger with the first stock as Y. Reversing the "
         "stock list cut the bank result from 5.1% to 1.1%. Requiring both directions and a Johansen test removed "
-        f"the dependence; the bank result is now {pct(bP.total_return)}. A regression test checks that reversing "
-        "the list changes nothing.",
+        f"the dependence; with borrow fees the bank result is now {pct(bP.total_return)}. A regression test "
+        "checks that reversing the list changes nothing.",
         "<b>Missed exits.</b> The exit rule was |z| &lt; 0.5, and on some days z jumped straight over that band. "
         "Positions stayed open until the stop. Exits now also trigger when z crosses zero.",
         "<b>Interval method.</b> The Sharpe interval first assumed independent daily returns. It now uses a block "
         "bootstrap, the same method as my regime-detection project.",
     ])
-    story += [P("5. Limitations", h1)]
+    story += [P("6. Limitations", h1)]
     story += bullets([
         "<b>Survivorship bias.</b> The universes are today's large banks and energy companies. Banks that failed "
         "or were taken over between 2019 and 2023 are missing, which flatters any strategy tested on them.",
         "<b>Multiple testing.</b> With hundreds of pairs tested at 5%, several pass by chance. The few that pass "
         "here are consistent with chance alone.",
-        "<b>One window.</b> There is one training period and one test period per sector, so luck and skill cannot "
-        "be separated. A rolling re-selection would give more independent tests.",
-        "<b>Simplified costs.</b> Costs are a flat 5 basis points. Short-borrow fees, financing and market impact "
-        "are not modelled; they would lower the results.",
-        "<b>Frozen hedge ratios.</b> &beta; is fixed at its 2022 value. Relationships drift, and a rolling or "
-        "Kalman-filter hedge ratio would adapt.",
+        "<b>Simplified costs.</b> Trading costs are a flat 5 basis points and the borrow fee a flat 0.5% a year. "
+        "Market impact, and interest earned on idle cash, are not modelled.",
+        "<b>Daily closing prices.</b> Faster price gaps that open and close within a day are invisible here.",
     ])
-    story += [P("6. Reproduce", h1),
+    story += [P("7. Reproduce", h1),
               P("<font face='Courier' size='9'>pip install -r requirements.txt<br/>"
                 "python main.py &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# US banks<br/>"
                 "python main.py --universe energy<br/>"
+                "python -m statarb.walkforward &nbsp;# section 4<br/>"
                 "pip install reportlab &amp;&amp; python docs/build_report.py &nbsp;# this report</font>"),
               P(f"Yahoo revises adjusted prices and the test window runs to the latest close, so a new run will "
-                f"differ slightly. This report uses prices up to {end:%d %B %Y}. Every number in it is computed by "
+                f"differ slightly. This report uses prices up to {end:%d %B %Y}. Its result figures are computed by "
                 "<font face='Courier'>docs/build_report.py</font> from the same code as "
                 "<font face='Courier'>main.py</font>.")]
 

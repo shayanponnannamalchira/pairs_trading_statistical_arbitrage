@@ -2,13 +2,50 @@
 import numpy as np
 import pandas as pd
 
-from config import Config
-from pairs import Pair
+from statarb.config import Config
+from statarb.pairs import Pair
 
 
 def compute_spread(prices: pd.DataFrame, pair: Pair) -> pd.Series:
     """Uses the hedge ratio fitted on the training window. Nothing is refit here."""
     return np.log(prices[pair.y]) - pair.beta * np.log(prices[pair.x]) - pair.alpha
+
+
+def kalman_hedge(log_y: pd.Series, log_x: pd.Series, train_end: str, pair: Pair,
+                 memory_days: float) -> tuple[pd.Series, pd.Series]:
+    """Track alpha and beta as random walks with a Kalman filter. Returns (spread, beta).
+
+    spread[t] is the forecast error using the state from t-1. beta[t] includes day t, so it is known at
+    that close. The filter starts from the training-window OLS fit. Its noise levels come from the training
+    residuals and are set so that it forgets over roughly `memory_days`. That has to be much longer than a
+    pair's half-life, or the filter absorbs the very gap we want to trade.
+    """
+    train_x = log_x.loc[:train_end]
+    mean_x, var_x = train_x.mean(), train_x.var()
+    r = (log_y - pair.beta * log_x - pair.alpha).loc[:train_end].var()     # observation noise
+    scale = np.diag([1.0, 1.0 / var_x])        # x is centred, so alpha and beta are nearly independent
+    q, p = r / memory_days**2 * scale, r / memory_days * scale
+    state = np.array([pair.alpha + pair.beta * mean_x, pair.beta])
+    spread, beta = np.empty(len(log_y)), np.empty(len(log_y))
+    for t, (y, x) in enumerate(zip(log_y.to_numpy(), log_x.to_numpy() - mean_x, strict=True)):
+        h = np.array([1.0, x])
+        p = p + q
+        error = y - h @ state
+        gain = p @ h / (h @ p @ h + r)
+        state = state + gain * error
+        p = p - np.outer(gain, h @ p)
+        spread[t], beta[t] = error, state[1]
+    return pd.Series(spread, index=log_y.index), pd.Series(beta, index=log_y.index)
+
+
+def hedged_spread(prices: pd.DataFrame, pair: Pair, cfg: Config) -> tuple[pd.Series, pd.Series]:
+    """The spread to trade and the hedge ratio known at each close, for cfg.hedge."""
+    if cfg.hedge == "static":
+        return compute_spread(prices, pair), pd.Series(pair.beta, index=prices.index)
+    if cfg.hedge == "kalman":
+        return kalman_hedge(np.log(prices[pair.y]), np.log(prices[pair.x]), cfg.train_end, pair,
+                            cfg.kalman_memory_days)
+    raise ValueError(f"Unknown hedge {cfg.hedge!r}: use 'static' or 'kalman'.")
 
 
 def rolling_zscore(spread: pd.Series, window: int) -> pd.Series:

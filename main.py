@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from backtest import plot_equity, plot_pair, portfolio_returns, sharpe_ci
-from config import BANKS, ENERGY, Config
-from data import load_prices
-from pipeline import PipelineResult, run_pipeline
+from statarb.backtest import plot_equity, plot_pair, portfolio_returns, sharpe_ci
+from statarb.config import UNIVERSES, Config
+from statarb.data import load_prices
+from statarb.pipeline import PipelineResult, run_pipeline
 
 
 def pct(x) -> str:
@@ -64,6 +64,7 @@ def write_report(r: PipelineResult, window: str, pairs_df: pd.DataFrame, ml_note
         return f"```\n{df.to_string(index=index)}\n```\n"
 
     lines = [f"# Results\n\n{window}\n\nCosts: {cfg.cost_bps} bps per side per leg, "
+             f"{cfg.borrow_bps:g} bps a year to borrow the short leg, "
              f"signals filled {cfg.exec_lag} day(s) after the close. All numbers are net of costs.\n",
              f"## Verdict\n\n{verdict(r.base_tbl, r.base, 'Baseline', cfg)}\n",
              f"## Selected pairs (training window)\n\n{block(pairs_df, index=False)}",
@@ -77,14 +78,14 @@ def write_report(r: PipelineResult, window: str, pairs_df: pd.DataFrame, ml_note
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Select pairs, backtest out of sample, print today's signals.")
-    ap.add_argument("--universe", choices=["banks", "energy"], default="banks")
+    ap.add_argument("--universe", choices=list(UNIVERSES), default="banks")
     ap.add_argument("--refresh", action="store_true", help="re-download prices")
     ap.add_argument("--no-ml", action="store_true", help="skip the ML filter")
     ap.add_argument("--live", action="store_true", help="print Alpaca orders (dry-run)")
     ap.add_argument("--execute", action="store_true", help="with --live: submit to PAPER account")
     args = ap.parse_args()
 
-    cfg = Config(universe=list(BANKS if args.universe == "banks" else ENERGY))
+    cfg = Config(universe=list(UNIVERSES[args.universe]))
     prices = load_prices(cfg, refresh=args.refresh)
     r = run_pipeline(prices, cfg, use_ml=not args.no_ml)
 
@@ -114,7 +115,7 @@ def main() -> None:
     print(f"\nSaved report, CSVs and charts to {cfg.output_dir}/")
 
     if args.live:
-        from live import print_orders
+        from statarb.live import print_orders
         print_orders(prices, r.signals, r.pairs, cfg, execute=args.execute)
 
 

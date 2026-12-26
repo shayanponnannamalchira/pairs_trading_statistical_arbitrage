@@ -3,11 +3,11 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from backtest import PairResult, backtest_pair, summarize
-from config import Config
-from ml_filter import EntryFilter, fit_entry_filter
-from pairs import Pair, select_pairs
-from strategy import latest_signals
+from statarb.backtest import PairResult, backtest_pair, summarize
+from statarb.config import Config
+from statarb.ml_filter import EntryFilter, fit_entry_filter
+from statarb.pairs import Pair, select_pairs
+from statarb.strategy import latest_signals
 
 
 @dataclass
