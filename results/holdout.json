@@ -1,0 +1,409 @@
+{
+ "rows": [
+  {
+   "set": "earlier years",
+   "sector": "banks",
+   "version": "original",
+   "annual_return": -0.01766456123983373,
+   "annual_vol": 0.06880719504972913,
+   "sharpe": -0.22423528645951815,
+   "sharpe_lo": -0.6940375233197638,
+   "sharpe_hi": 0.2866098101994285,
+   "max_drawdown": -0.25778574651154973,
+   "turnover_per_year": 9.671258368010578
+  },
+  {
+   "set": "earlier years",
+   "sector": "banks",
+   "version": "chosen",
+   "annual_return": -0.001997026219858977,
+   "annual_vol": 0.02170885622669773,
+   "sharpe": -0.081222823529349,
+   "sharpe_lo": -0.5863340249270561,
+   "sharpe_hi": 0.45383859521346803,
+   "max_drawdown": -0.06599855626357465,
+   "turnover_per_year": 4.364854682865735
+  },
+  {
+   "set": "earlier years",
+   "sector": "energy",
+   "version": "original",
+   "annual_return": -0.014905440660657798,
+   "annual_vol": 0.03093158466859335,
+   "sharpe": -0.47003667035759433,
+   "sharpe_lo": -1.0198568692697136,
+   "sharpe_hi": 0.10958921673184768,
+   "max_drawdown": -0.19579027229868784,
+   "turnover_per_year": 5.48414619452237
+  },
+  {
+   "set": "earlier years",
+   "sector": "energy",
+   "version": "chosen",
+   "annual_return": -0.004457913793996515,
+   "annual_vol": 0.008141377375668987,
+   "sharpe": -0.5447121134754781,
+   "sharpe_lo": -1.098704923441473,
+   "sharpe_hi": 0.05123941348199785,
+   "max_drawdown": -0.06017852684067704,
+   "turnover_per_year": 1.4262333651342813
+  },
+  {
+   "set": "earlier years",
+   "sector": "utilities",
+   "version": "original",
+   "annual_return": -0.0029044344869629812,
+   "annual_vol": 0.028704626793929985,
+   "sharpe": -0.08697959599699685,
+   "sharpe_lo": -0.5976806347643777,
+   "sharpe_hi": 0.4480125518757355,
+   "max_drawdown": -0.05914654909955652,
+   "turnover_per_year": 8.915547251165908
+  },
+  {
+   "set": "earlier years",
+   "sector": "utilities",
+   "version": "chosen",
+   "annual_return": 0.00140911719114456,
+   "annual_vol": 0.012497270657149857,
+   "sharpe": 0.118921115294099,
+   "sharpe_lo": -0.35762453065108624,
+   "sharpe_hi": 0.5873615514326557,
+   "max_drawdown": -0.022524775252931062,
+   "turnover_per_year": 5.037503020786172
+  },
+  {
+   "set": "earlier years",
+   "sector": "staples",
+   "version": "original",
+   "annual_return": 0.00796991563736893,
+   "annual_vol": 0.03173087079762019,
+   "sharpe": 0.2660347155281122,
+   "sharpe_lo": -0.2643671694613893,
+   "sharpe_hi": 0.7980197205419469,
+   "max_drawdown": -0.08045431827361371,
+   "turnover_per_year": 9.153099004066547
+  },
+  {
+   "set": "earlier years",
+   "sector": "staples",
+   "version": "chosen",
+   "annual_return": 0.0014942878816650573,
+   "annual_vol": 0.013787382188216677,
+   "sharpe": 0.11518978852788309,
+   "sharpe_lo": -0.4056760887868721,
+   "sharpe_hi": 0.6475241599376014,
+   "max_drawdown": -0.05173505229785835,
+   "turnover_per_year": 4.971661050755297
+  },
+  {
+   "set": "earlier years",
+   "sector": "semis",
+   "version": "original",
+   "annual_return": 0.0038541853721414387,
+   "annual_vol": 0.04009401969119122,
+   "sharpe": 0.11596698742476315,
+   "sharpe_lo": -0.4539055048672058,
+   "sharpe_hi": 0.6571666763877128,
+   "max_drawdown": -0.16341541291960981,
+   "turnover_per_year": 6.0278912676410386
+  },
+  {
+   "set": "earlier years",
+   "sector": "semis",
+   "version": "chosen",
+   "annual_return": 0.003224207364987075,
+   "annual_vol": 0.012308269594505216,
+   "sharpe": 0.2676842712785962,
+   "sharpe_lo": -0.2946990614528697,
+   "sharpe_hi": 0.8021805438967504,
+   "max_drawdown": -0.04377725252596598,
+   "turnover_per_year": 1.9468671574778742
+  },
+  {
+   "set": "earlier years",
+   "sector": "all",
+   "version": "original",
+   "annual_return": -0.004056355270400491,
+   "annual_vol": 0.019475597911081777,
+   "sharpe": -0.1989525684988362,
+   "sharpe_lo": -0.6849015744363619,
+   "sharpe_hi": 0.33052825664152746,
+   "max_drawdown": -0.07177224881538402,
+   "turnover_per_year": 7.850388417081289
+  },
+  {
+   "set": "earlier years",
+   "sector": "all",
+   "version": "chosen",
+   "annual_return": 1.2882869429908794e-05,
+   "annual_vol": 0.006534095339565048,
+   "sharpe": 0.005237869858939329,
+   "sharpe_lo": -0.506802637862003,
+   "sharpe_hi": 0.5586802377999721,
+   "max_drawdown": -0.018871258320455886,
+   "turnover_per_year": 3.5494238554038713
+  },
+  {
+   "set": "new sectors",
+   "sector": "healthcare",
+   "version": "original",
+   "annual_return": -0.00157956601537379,
+   "annual_vol": 0.0317476784438528,
+   "sharpe": -0.03391703191382367,
+   "sharpe_lo": -0.5955488334205901,
+   "sharpe_hi": 0.4647909004806955,
+   "max_drawdown": -0.12516926895718306,
+   "turnover_per_year": 5.90245942876941
+  },
+  {
+   "set": "new sectors",
+   "sector": "healthcare",
+   "version": "chosen",
+   "annual_return": 0.002368289046017047,
+   "annual_vol": 0.010742306117099925,
+   "sharpe": 0.2255729834459171,
+   "sharpe_lo": -0.32098339372692053,
+   "sharpe_hi": 0.7279024847574636,
+   "max_drawdown": -0.024504600915159602,
+   "turnover_per_year": 2.4367174011235977
+  },
+  {
+   "set": "new sectors",
+   "sector": "industrials",
+   "version": "original",
+   "annual_return": 0.004747073595388507,
+   "annual_vol": 0.03308691378073015,
+   "sharpe": 0.15964037195433048,
+   "sharpe_lo": -0.3642298530305713,
+   "sharpe_hi": 0.6528732212938956,
+   "max_drawdown": -0.1436248178537558,
+   "turnover_per_year": 6.925127878325298
+  },
+  {
+   "set": "new sectors",
+   "sector": "industrials",
+   "version": "chosen",
+   "annual_return": -0.0005479494222095926,
+   "annual_vol": 0.012173753797450672,
+   "sharpe": -0.03894135134907543,
+   "sharpe_lo": -0.5893535496001852,
+   "sharpe_hi": 0.476131715637805,
+   "max_drawdown": -0.06868624178065752,
+   "turnover_per_year": 2.772890191406901
+  },
+  {
+   "set": "new sectors",
+   "sector": "insurers",
+   "version": "original",
+   "annual_return": -0.010878440190053018,
+   "annual_vol": 0.029581928281411582,
+   "sharpe": -0.3549095360011726,
+   "sharpe_lo": -0.8254051271664037,
+   "sharpe_hi": 0.15809217009548518,
+   "max_drawdown": -0.18977288452954677,
+   "turnover_per_year": 6.053614182350584
+  },
+  {
+   "set": "new sectors",
+   "sector": "insurers",
+   "version": "chosen",
+   "annual_return": -0.006565302440850407,
+   "annual_vol": 0.012427319280389008,
+   "sharpe": -0.5238141949711244,
+   "sharpe_lo": -0.972176125887361,
+   "sharpe_hi": -0.08630630594950259,
+   "max_drawdown": -0.08873341846185423,
+   "turnover_per_year": 2.3716266834021416
+  },
+  {
+   "set": "new sectors",
+   "sector": "reits",
+   "version": "original",
+   "annual_return": -0.0011403211243778966,
+   "annual_vol": 0.026560997879381407,
+   "sharpe": -0.0296778238579106,
+   "sharpe_lo": -0.5823592429997817,
+   "sharpe_hi": 0.4964483153126411,
+   "max_drawdown": -0.08714343099678001,
+   "turnover_per_year": 5.751820680122815
+  },
+  {
+   "set": "new sectors",
+   "sector": "reits",
+   "version": "chosen",
+   "annual_return": -0.0004100797126320721,
+   "annual_vol": 0.007380133567914783,
+   "sharpe": -0.05188765323015371,
+   "sharpe_lo": -0.5906480553937966,
+   "sharpe_hi": 0.4619996241704558,
+   "max_drawdown": -0.023917652726715977,
+   "turnover_per_year": 1.6785724854710018
+  },
+  {
+   "set": "new sectors",
+   "sector": "retail",
+   "version": "original",
+   "annual_return": -0.01726389477288659,
+   "annual_vol": 0.030830315079326733,
+   "sharpe": -0.5493896787354915,
+   "sharpe_lo": -1.1046299411547336,
+   "sharpe_hi": 0.019272367129956402,
+   "max_drawdown": -0.19060270104334576,
+   "turnover_per_year": 3.728873086474274
+  },
+  {
+   "set": "new sectors",
+   "sector": "retail",
+   "version": "chosen",
+   "annual_return": -0.0047654404303052456,
+   "annual_vol": 0.009048212727470301,
+   "sharpe": -0.523401738737355,
+   "sharpe_lo": -1.0741005201461133,
+   "sharpe_hi": 0.047008268121450154,
+   "max_drawdown": -0.05656866802051663,
+   "turnover_per_year": 1.0887784361980168
+  },
+  {
+   "set": "new sectors",
+   "sector": "all",
+   "version": "original",
+   "annual_return": -0.004893645921021816,
+   "annual_vol": 0.014259797252859271,
+   "sharpe": -0.3368886293113702,
+   "sharpe_lo": -0.9004208576507737,
+   "sharpe_hi": 0.19652189212461196,
+   "max_drawdown": -0.09480874552360974,
+   "turnover_per_year": 5.672379051208477
+  },
+  {
+   "set": "new sectors",
+   "sector": "all",
+   "version": "chosen",
+   "annual_return": -0.001946339874078662,
+   "annual_vol": 0.0049752375038318196,
+   "sharpe": -0.38909831767343933,
+   "sharpe_lo": -0.9538792463445204,
+   "sharpe_hi": 0.1225500540860697,
+   "max_drawdown": -0.035467352597790436,
+   "turnover_per_year": 2.0697170395203317
+  },
+  {
+   "set": "both",
+   "sector": "all",
+   "version": "original",
+   "annual_return": -0.004474533204762876,
+   "annual_vol": 0.017070138935018096,
+   "sharpe": -0.25417048403367176,
+   "sharpe_lo": -0.5931998952853107,
+   "sharpe_hi": 0.10775266497398822,
+   "max_drawdown": -0.12947509964320647,
+   "turnover_per_year": 6.762828516477136
+  },
+  {
+   "set": "both",
+   "sector": "all",
+   "version": "chosen",
+   "annual_return": -0.0009659091350820992,
+   "annual_vol": 0.005808085393736675,
+   "sharpe": -0.16348055912431803,
+   "sharpe_lo": -0.5174829394493549,
+   "sharpe_hi": 0.1881285194764534,
+   "max_drawdown": -0.045036958303226515,
+   "turnover_per_year": 2.810552010855722
+  }
+ ],
+ "placebo": {
+  "earlier years": {
+   "banks": {
+    "median": 0.21102389041697894,
+    "p95": 0.5004926035058407,
+    "p_value": 0.949050949050949
+   },
+   "energy": {
+    "median": -0.3253782964978188,
+    "p95": 0.05122459771293405,
+    "p_value": 0.8481518481518482
+   },
+   "utilities": {
+    "median": -0.06296127417992466,
+    "p95": 0.27763188407279793,
+    "p_value": 0.17082917082917082
+   },
+   "staples": {
+    "median": 0.3410993242905197,
+    "p95": 0.6945632494821609,
+    "p_value": 0.8691308691308691
+   },
+   "semis": {
+    "median": -0.08360740603865738,
+    "p95": 0.2837992434050586,
+    "p_value": 0.06293706293706294
+   },
+   "all": {
+    "median": 0.13695911473649017,
+    "p95": 0.42887386816809103,
+    "p_value": 0.7702297702297702
+   }
+  },
+  "new sectors": {
+   "healthcare": {
+    "median": 0.11957764988326668,
+    "p95": 0.5084938131860746,
+    "p_value": 0.3206793206793207
+   },
+   "industrials": {
+    "median": -0.04245870581364268,
+    "p95": 0.2663600735169763,
+    "p_value": 0.4965034965034965
+   },
+   "insurers": {
+    "median": -0.3083096103045868,
+    "p95": 0.012980866124746322,
+    "p_value": 0.8721278721278721
+   },
+   "reits": {
+    "median": -0.1286195103983142,
+    "p95": 0.2447757795715701,
+    "p_value": 0.35764235764235763
+   },
+   "retail": {
+    "median": -0.33895214334742296,
+    "p95": 0.02044240436926326,
+    "p_value": 0.7802197802197802
+   },
+   "all": {
+    "median": -0.2613300992877615,
+    "p95": 0.03924071252559783,
+    "p_value": 0.7692307692307693
+   }
+  },
+  "both": {
+   "all": {
+    "median": -0.03963006456030868,
+    "p95": 0.16851472108060303,
+    "p_value": 0.8371628371628371
+   }
+  }
+ },
+ "gain": {
+  "gain": 0.09068992490935374,
+  "lo": -0.11108051369028403,
+  "hi": 0.2943834142792853
+ },
+ "trades": {
+  "earlier years": 2128,
+  "new sectors": 1230
+ },
+ "passed": false,
+ "span": {
+  "earlier years": [
+   "2003-01-08",
+   "2015-01-05"
+  ],
+  "new sectors": [
+   "2015-01-06",
+   "2026-12-24"
+  ]
+ }
+}
