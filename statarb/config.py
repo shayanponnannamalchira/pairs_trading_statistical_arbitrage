@@ -45,7 +45,7 @@ class Config:
     # costs
     cost_bps: float = 5.0           # per side, per leg, on traded notional
     borrow_bps: float = 50.0        # yearly fee on the value of the short leg, charged daily while held
-    # hedge ratio (the walk-forward study compares both; the dashboard and main.py use "static")
+    # hedge ratio (the walk-forward study compares both; main.py uses "static")
     hedge: str = "static"           # "static" = OLS fit frozen at train_end, "kalman" = updated daily
     kalman_memory_days: float = 250.0
     # walk-forward study

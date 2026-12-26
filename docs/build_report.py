@@ -6,7 +6,7 @@
 Every number and chart in the report is computed here from the same pipeline that main.py runs,
 so the report cannot drift from the code. Prices come from the cache in data/ (run main.py first).
 The walk-forward section reads results/, written by `python -m statarb.walkforward`.
-Also writes docs/walk_forward.png for the README.
+Also writes docs/walk_forward.png and docs/example_pair.png for the README.
 """
 from __future__ import annotations
 
@@ -248,7 +248,8 @@ def build():
     fig_forest(runs, tmp / "forest.png")
     fig_equity(runs, tmp / "equity.png")
     fig_pairs(runs, tmp / "pairs.png")
-    ex = fig_example(banks, tmp / "example.png")
+    example_png = ROOT / "docs" / "example_pair.png"
+    ex = fig_example(banks, example_png)
 
     ss = getSampleStyleSheet()
     body = ParagraphStyle("body", parent=ss["Normal"], fontName="Helvetica", fontSize=10, leading=14.2,
@@ -302,8 +303,7 @@ def build():
               Spacer(1, 4),
               P(f"{AUTHOR} &nbsp;·&nbsp; {date.today():%d %B %Y} &nbsp;·&nbsp; "
                 f"<a href='https://github.com/shayanponnannamalchira/pairs_trading_statistical_arbitrage' "
-                f"color='{BASE_C}'>github.com/shayanponnannamalchira/pairs_trading_statistical_arbitrage</a> "
-                f"&nbsp;·&nbsp; <a href='https://pairs-stat-arb.streamlit.app/' color='{BASE_C}'>live dashboard</a>",
+                f"color='{BASE_C}'>github.com/shayanponnannamalchira/pairs_trading_statistical_arbitrage</a>",
                 small),
               Spacer(1, 10)]
     story += [P("Summary", h1),
@@ -433,7 +433,7 @@ def build():
                 "similar size in opposite directions. With one test window per sector, the honest reading is that "
                 "it has no reliable effect here. Section 4 repeats the comparison over 12 years."),
               P("3.3 One pair in detail", h2),
-              img(tmp / "example.png", 16.5),
+              img(example_png, 16.5),
               P(f"Figure 5. {ex.pair.y}/{ex.pair.x}, the best bank pair. Shaded spans are days with a position "
                 "open. Most trades open near &plusmn;2 and close as z returns towards zero.", small)]
 

@@ -1,4 +1,4 @@
-"""The full research pipeline as one function, shared by the CLI (main.py) and the dashboard (app.py)."""
+"""The full research pipeline as one function."""
 from dataclasses import dataclass
 
 import pandas as pd
@@ -33,11 +33,9 @@ def split(prices: pd.DataFrame, cfg: Config) -> tuple[pd.DataFrame, pd.DataFrame
     return train, test
 
 
-def run_pipeline(prices: pd.DataFrame, cfg: Config, use_ml: bool = True,
-                 selection: tuple[list[Pair], dict] | None = None) -> PipelineResult:
-    """`selection` lets a caller reuse a cached select_pairs() result; it is the slow step."""
+def run_pipeline(prices: pd.DataFrame, cfg: Config, use_ml: bool = True) -> PipelineResult:
     train, test = split(prices, cfg)
-    pairs, info = selection or select_pairs(train, cfg)      # sees TRAIN ONLY
+    pairs, info = select_pairs(train, cfg)      # sees TRAIN ONLY
     if not pairs:
         return PipelineResult(train, test, [], info, [], None, None, None, None, pd.DataFrame())
 

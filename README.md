@@ -1,7 +1,6 @@
 # Pairs-Trading Statistical Arbitrage
 
 [![tests](https://github.com/shayanponnannamalchira/pairs_trading_statistical_arbitrage/actions/workflows/tests.yml/badge.svg)](https://github.com/shayanponnannamalchira/pairs_trading_statistical_arbitrage/actions/workflows/tests.yml)
-[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://pairs-stat-arb.streamlit.app/)
 
 Does the classic cointegration pairs trade still make money in US stocks after costs? This project builds the full
 strategy, tests it over 12 years and 5 sectors on data it has not seen, and checks whether the statistics pick better
@@ -12,7 +11,6 @@ traded by the same rules, did at least as well 19% of the time.
 
 ![Walk-forward results](docs/walk_forward.png)
 
-**[Live dashboard](https://pairs-stat-arb.streamlit.app/)** (takes about a minute to wake up) ·
 **[Project report (PDF)](docs/Project_Report.pdf)**
 
 ## What is in it
@@ -25,7 +23,7 @@ traded by the same rules, did at least as well 19% of the time.
 - **ML entry filter:** logistic regression trained only on past data.
 - **Realistic accounting:** next-day fills, trading costs on both legs, borrow fees, block-bootstrap intervals.
 - **Look-ahead tests:** the test suite rewrites future prices and checks that no earlier trade changes.
-- **Dashboard and paper trading:** Streamlit app, plus an optional Alpaca module that is a dry run by default.
+- **Paper trading:** an optional Alpaca module that is a dry run by default.
 
 ## Results
 
@@ -55,7 +53,7 @@ portfolios that did at least as well.
 
 ### Single split, trained 2019-2022, tested 2023-2026
 
-This is what the dashboard's first tab shows. Prices run to 2026-12-24.
+This is what `main.py` runs. Prices run to 2026-12-24.
 
 | Universe | Strategy | Return | Sharpe (95% CI) | Max drawdown | Trades | Win rate |
 |---|---|---|---|---|---|---|
@@ -74,21 +72,14 @@ Requires Python 3.10+.
 git clone https://github.com/shayanponnannamalchira/pairs_trading_statistical_arbitrage
 cd pairs_trading_statistical_arbitrage
 pip install -r requirements.txt
-streamlit run app.py               # dashboard at http://localhost:8501
-```
-
-From the command line:
-
-```bash
-python main.py --universe energy   # single split; writes a report, CSVs and charts to outputs/
+python main.py                     # US banks, single split; writes a report, CSVs and charts to outputs/
+python main.py --universe energy   # or banks, utilities, staples, semis
 python main.py --live              # also print dry-run Alpaca orders (needs alpaca-py to see an account)
 python -m statarb.walkforward      # the 12-year study; writes results/ (about 3 minutes on 7 cores)
 ```
 
 Prices come from Yahoo Finance and are cached in `data/`. Yahoo revises adjusted prices and the test runs to today, so
 a new run will differ slightly.
-
-[![Dashboard](docs/dashboard.png)](https://pairs-stat-arb.streamlit.app/)
 
 ## Method
 
@@ -104,7 +95,7 @@ a new run will differ slightly.
 
 BUY means long $1 of Y and short $beta of X. SELL is the reverse. HOLD means no position.
 
-![Pair explorer](docs/pair-explorer.png)
+![One pair in the test period: shaded spans are open positions](docs/example_pair.png)
 
 ## Bugs that changed the results
 
@@ -131,16 +122,16 @@ The tests run offline on synthetic prices. GitHub Actions runs them on Python 3.
 
 | File | Purpose |
 |---|---|
-| `app.py`, `main.py` | Dashboard and command line |
+| `main.py` | Command line |
 | `statarb/pairs.py` | Cointegration tests and pair selection |
 | `statarb/strategy.py` | Hedge ratios, z-score, trading rules |
 | `statarb/backtest.py` | Returns, costs, metrics, charts |
 | `statarb/walkforward.py` | Walk-forward study and placebo test |
 | `statarb/ml_filter.py` | Entry filter |
-| `statarb/pipeline.py` | Single-split run shared by the dashboard and command line |
+| `statarb/pipeline.py` | Single-split run: select, backtest, compare |
 | `statarb/data.py`, `statarb/live.py`, `statarb/config.py` | Prices, Alpaca paper orders, every setting |
 | `results/` | Saved output of the walk-forward study |
-| `docs/build_report.py` | Rebuilds the PDF report and the chart above |
+| `docs/build_report.py` | Rebuilds the PDF report and the charts above |
 
 ## Limitations
 
