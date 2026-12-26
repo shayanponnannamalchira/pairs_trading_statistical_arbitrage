@@ -12,7 +12,6 @@ second stock, the alternative and losses. Grey is chance. Headings hang in the l
 import json
 import sys
 import tempfile
-from datetime import date
 from pathlib import Path
 
 import matplotlib
@@ -424,7 +423,7 @@ def build() -> None:
           f"from {ho['span']['earlier years'][0][:4]} to 2014, and five new ones. "
           "The improvement did not hold up.", lead),
         Spacer(1, 4),
-        P(f"{AUTHOR}, {date.today().day} {date.today():%B %Y}<br/>"
+        P(f"{AUTHOR}<br/>"
           f"<a href='https://{REPO}' color='{PETROL}'>{REPO}</a>", note),
         PageBreak()]
 
