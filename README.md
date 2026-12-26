@@ -12,9 +12,11 @@ unseen data, with the choice and pass mark committed beforehand. It failed: Shar
 
 ![Walk-forward results](docs/walk_forward.png)
 
-**[Project report (PDF)](docs/Project_Report.pdf)**
+**[Live dashboard](https://pairs-stat-arb.streamlit.app/)** | **[Project report (PDF)](docs/Project_Report.pdf)**
 
 ## Dashboard
+
+Open the [live version](https://pairs-stat-arb.streamlit.app/), or run it yourself:
 
 ```bash
 pip install -r requirements.txt

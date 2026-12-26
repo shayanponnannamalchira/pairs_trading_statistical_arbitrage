@@ -177,7 +177,7 @@ def finding_page(s: dict) -> None:
     tiles[1].metric("Sharpe ratio", f"{row['sharpe']:.2f}",
                     help="Return for the risk taken. Above 1 is usually called good; 0 means no reward for the risk.")
     tiles[2].metric("Worst fall", pct(row["max_drawdown"]))
-    tiles[3].metric("Random pairs did as well", f"{placebo['p_value']:.0%} of the time",
+    tiles[3].metric("Random pairs did as well", f"{placebo['p_value']:.0%}",
                     help="Share of 1,000 sets of random same-sector pairs that matched or beat the chosen pairs.")
     st.info(f"The 95% interval for this Sharpe ratio is {row['sharpe_lo']:.2f} to {row['sharpe_hi']:.2f}. "
             + ("It includes zero, so the result could be luck."
