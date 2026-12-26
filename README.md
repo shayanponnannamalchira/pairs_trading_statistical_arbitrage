@@ -14,6 +14,18 @@ unseen data, with the choice and pass mark committed beforehand. It failed: Shar
 
 **[Project report (PDF)](docs/Project_Report.pdf)**
 
+## Dashboard
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+It shows the finding by sector and year, the holdout test, how the method works, and a page where you can change the
+rules and costs and see every trade.
+
+![Dashboard](docs/dashboard.png)
+
 ## What is in it
 
 - **Pair selection:** Engle-Granger in both directions, a Johansen trace test and a half-life filter.
@@ -153,6 +165,7 @@ The tests run offline on synthetic prices. GitHub Actions runs them on Python 3.
 | File | Purpose |
 |---|---|
 | `main.py` | Command line |
+| `app.py` | Streamlit dashboard |
 | `statarb/pairs.py` | Cointegration tests and pair selection |
 | `statarb/strategy.py` | Hedge ratios, z-score, trading rules |
 | `statarb/backtest.py` | Returns, costs, metrics, charts |

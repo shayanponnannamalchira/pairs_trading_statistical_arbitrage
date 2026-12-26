@@ -33,9 +33,11 @@ def split(prices: pd.DataFrame, cfg: Config) -> tuple[pd.DataFrame, pd.DataFrame
     return train, test
 
 
-def run_pipeline(prices: pd.DataFrame, cfg: Config, use_ml: bool = True) -> PipelineResult:
+def run_pipeline(prices: pd.DataFrame, cfg: Config, use_ml: bool = True,
+                 selection: tuple[list[Pair], dict] | None = None) -> PipelineResult:
+    """`selection` lets the dashboard reuse a cached select_pairs() result; it is the slow step."""
     train, test = split(prices, cfg)
-    pairs, info = select_pairs(train, cfg)      # sees TRAIN ONLY
+    pairs, info = selection or select_pairs(train, cfg)      # sees TRAIN ONLY
     if not pairs:
         return PipelineResult(train, test, [], info, [], None, None, None, None, pd.DataFrame())
 
